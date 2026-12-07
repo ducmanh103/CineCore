@@ -36,7 +36,12 @@ export class ShowtimesService {
         if (date) {
           const startOfDay = new Date(`${date}T00:00:00.000+07:00`);
           const endOfDay = new Date(`${date}T23:59:59.999+07:00`);
-          where.startTime = { gte: startOfDay, lte: endOfDay };
+          const now = new Date();
+          if (endOfDay <= now) {
+            return [];
+          }
+          const lowerBound = startOfDay > now ? startOfDay : now;
+          where.startTime = { gte: lowerBound, lte: endOfDay };
         } else {
           where.startTime = { gte: new Date() };
         }
@@ -54,7 +59,7 @@ export class ShowtimesService {
           orderBy: { startTime: 'asc' },
         });
 
-        if (showtimes.length > 0) return showtimes;
+        return showtimes;
       } catch (err: any) {
         this.logger.warn(`Lỗi truy vấn DB: ${err.message}`);
       }

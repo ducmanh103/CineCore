@@ -8,6 +8,9 @@ import { useUiStore } from '../../store/uiStore';
 import { getCensorshipText } from '../../components/movies/HeroCarousel';
 import { Play, ArrowLeft, Ticket, MapPin, X } from 'lucide-react';
 
+const toLocalDateStr = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 export const MovieDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [movie, setMovie] = useState<Movie | null>(null);
@@ -40,7 +43,7 @@ export const MovieDetailPage: React.FC = () => {
     if (movie?.showtimes && movie.showtimes.length > 0) {
       const set = new Set<string>();
       movie.showtimes.forEach((st) => {
-        const d = new Date(st.startTime).toISOString().split('T')[0];
+        const d = toLocalDateStr(new Date(st.startTime));
         set.add(d);
       });
       return Array.from(set).sort();
@@ -49,7 +52,7 @@ export const MovieDetailPage: React.FC = () => {
     return Array.from({ length: 5 }, (_, i) => {
       const d = new Date(base);
       d.setDate(d.getDate() + i);
-      return d.toISOString().split('T')[0];
+      return toLocalDateStr(d);
     });
   }, [movie?.showtimes]);
 
@@ -63,7 +66,7 @@ export const MovieDetailPage: React.FC = () => {
     if (!movie?.showtimes?.length) return [];
     const filtered = selectedDate
       ? movie.showtimes.filter(
-          (st) => new Date(st.startTime).toISOString().split('T')[0] === selectedDate,
+          (st) => toLocalDateStr(new Date(st.startTime)) === selectedDate,
         )
       : movie.showtimes;
 

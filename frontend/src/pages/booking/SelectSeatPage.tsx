@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Banknote,
   ArrowLeft,
+  AlertTriangle,
 } from 'lucide-react';
 
 export const SelectSeatPage: React.FC = () => {
@@ -121,11 +122,18 @@ export const SelectSeatPage: React.FC = () => {
       );
       navigate('/booking/my-tickets');
     } catch (err: any) {
-      toast.error(
-        'Ghế vừa được khách hàng khác chọn',
-        err.message || 'Vui lòng chọn lại ghế trống khác trên sơ đồ.',
-      );
-      loadShowtimeSeats(true);
+      if (err?.status === 409) {
+        toast.error(
+          'Ghế vừa được khách hàng khác chọn',
+          err.message || 'Vui lòng chọn lại ghế trống khác trên sơ đồ.',
+        );
+        loadShowtimeSeats(true);
+      } else {
+        toast.error(
+          'Không thể đặt vé',
+          err.message || 'Vui lòng thử lại sau.',
+        );
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -143,6 +151,7 @@ export const SelectSeatPage: React.FC = () => {
 
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const ss = String(secondsLeft % 60).padStart(2, '0');
+  const isShowtimeExpired = new Date(showtime.startTime) <= new Date();
   const startTimeStr = new Date(showtime.startTime).toLocaleTimeString('vi-VN', {
     hour: '2-digit',
     minute: '2-digit',
@@ -189,6 +198,25 @@ export const SelectSeatPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Expired Showtime Notice */}
+      {isShowtimeExpired && (
+        <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-red-200 text-xs sm:text-sm">
+            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" aria-hidden="true" />
+            <span>
+              Suất chiếu này đã bắt đầu hoặc đã kết thúc. Vui lòng chọn suất chiếu khác để đặt vé.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/showtimes')}
+            className="btn-ncc-primary h-8 px-4 rounded-lg text-xs font-semibold shrink-0 cursor-pointer"
+          >
+            Chọn suất khác
+          </button>
+        </div>
+      )}
 
       {/* 2. Centered NCC Auditorium Stage */}
       <div className="rounded-2xl border border-white/10 bg-[#141923] p-4 sm:p-8 shadow-card">
@@ -270,7 +298,7 @@ export const SelectSeatPage: React.FC = () => {
             <button
               type="button"
               onClick={handleCheckout}
-              disabled={isSubmitting || selectedSeats.length === 0}
+              disabled={isSubmitting || selectedSeats.length === 0 || isShowtimeExpired}
               className="btn-ncc-primary h-11 px-9 rounded-full text-sm font-semibold disabled:opacity-45 cursor-pointer"
             >
               {isSubmitting ? 'Đang xử lý...' : 'Thanh toán'}

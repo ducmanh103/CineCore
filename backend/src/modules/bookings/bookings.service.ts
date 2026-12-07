@@ -229,7 +229,13 @@ export class BookingsService {
 
         let totalAmount = 0;
         const ticketCreateData = seats.map((seat) => {
-          const seatPrice = basePrice + (seat.seatType === SeatType.VIP ? 15000 : 0);
+          const surcharge =
+            seat.seatType === SeatType.VIP
+              ? 15000
+              : seat.seatType === SeatType.COUPLE
+                ? 30000
+                : 0;
+          const seatPrice = basePrice + surcharge;
           totalAmount += seatPrice;
 
           return {

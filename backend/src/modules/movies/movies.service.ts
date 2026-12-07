@@ -136,7 +136,7 @@ export class MoviesService {
               where: { startTime: { gte: new Date() } },
               include: { room: { include: { theater: true } } },
               orderBy: { startTime: 'asc' },
-              take: 10,
+              take: 36,
             },
           },
         });

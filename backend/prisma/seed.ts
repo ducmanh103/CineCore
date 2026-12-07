@@ -601,7 +601,7 @@ async function main() {
   today.setHours(0, 0, 0, 0);
 
   let showtimeCount = 0;
-  for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
+  for (let dayOffset = 0; dayOffset < 14; dayOffset++) {
     const d = new Date(today.getTime() + dayOffset * 24 * 60 * 60 * 1000);
 
     for (let rIdx = 0; rIdx < Math.min(createdRooms.length, 12); rIdx++) {
@@ -614,6 +614,12 @@ async function main() {
 
         const startTime = new Date(d);
         startTime.setHours(slot.h, slot.mn, 0, 0);
+
+        const existing = await prisma.showtime.findFirst({
+          where: { roomId: room.id, startTime },
+          select: { id: true },
+        });
+        if (existing) continue;
 
         const endTime = new Date(startTime.getTime() + movie.duration * 60 * 1000);
 

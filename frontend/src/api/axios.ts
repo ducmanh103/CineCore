@@ -17,11 +17,14 @@ api.interceptors.response.use(
     return response.data;
   },
   (error) => {
+    const rawMsg = error.response?.data?.message;
     const message =
-      error.response?.data?.message ||
+      (Array.isArray(rawMsg) ? rawMsg[0] : rawMsg) ||
       error.message ||
       'Đã xảy ra lỗi, vui lòng thử lại sau.';
-    return Promise.reject(new Error(message));
+    const err = new Error(message) as Error & { status?: number };
+    err.status = error.response?.status;
+    return Promise.reject(err);
   },
 );
 
