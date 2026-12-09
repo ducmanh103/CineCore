@@ -45,7 +45,8 @@ export const AdminPosPage: React.FC = () => {
   const [showCloseShiftModal, setShowCloseShiftModal] = useState(false);
   const [shiftOpeningCash, setShiftOpeningCash] = useState<number>(1000000);
   const [shiftTheaterId, setShiftTheaterId] = useState<number>(1);
-  const [shiftClosingCash, setShiftClosingCash] = useState<number>(0);
+  const [shiftClosingCashInput, setShiftClosingCashInput] = useState<string>('');
+  const [closedShiftReport, setClosedShiftReport] = useState<any | null>(null);
   const [shiftNotes, setShiftNotes] = useState('');
   const [shiftSaving, setShiftSaving] = useState(false);
   const [selectedShowtimeId, setSelectedShowtimeId] = useState<number>(initialShowtimeIdRef.current);
@@ -223,7 +224,71 @@ export const AdminPosPage: React.FC = () => {
     };
   }, [selectedShowtimeId, selectedSeats, selectedConcessionsPayload]);
 
+  const visibleShowtimes = useMemo(() => {
+    if (!activeShift) return showtimes;
+    return showtimes.filter((st) => st.room?.theater?.id === activeShift.theaterId);
+  }, [showtimes, activeShift]);
+
+  const isTheaterMismatch = Boolean(
+    activeShift &&
+      showtimeDetail?.room?.theater?.id &&
+      showtimeDetail.room.theater.id !== activeShift.theaterId,
+  );
+
+  useEffect(() => {
+    if (loadingShowtimes || !activeShift) return;
+    if (visibleShowtimes.length === 0) {
+      if (selectedShowtimeId !== 0) {
+        setSelectedShowtimeId(0);
+        setShowtimeDetail(null);
+        setSeats([]);
+        clearSelection();
+      }
+      return;
+    }
+    const stillVisible = visibleShowtimes.some((st) => st.id === selectedShowtimeId);
+    if (!stillVisible) {
+      const nextSt = visibleShowtimes[0];
+      setSelectedShowtimeId(nextSt.id);
+      clearSelection();
+      toast.info(
+        'Đã lọc lịch chiếu theo cụm rạp của ca đang mở',
+        activeShift.theater?.name || activeShift.theaterName || '',
+      );
+    }
+  }, [loadingShowtimes, activeShift, visibleShowtimes, selectedShowtimeId, clearSelection]);
+
+  const openShiftModalWithDefault = () => {
+    if (user?.role === 'ADMIN') {
+      const currentViewingTheaterId = showtimeDetail?.room?.theater?.id;
+      if (currentViewingTheaterId) {
+        setShiftTheaterId(currentViewingTheaterId);
+      } else if (theaters[0]?.id) {
+        setShiftTheaterId(theaters[0].id);
+      }
+    } else if (user?.theaterId) {
+      setShiftTheaterId(user.theaterId);
+    }
+    setShiftNotes('');
+    setShowOpenShiftModal(true);
+  };
+
   const handlePosCheckout = async () => {
+    if (!activeShift) {
+      toast.warning(
+        'Chưa mở ca thu ngân POS',
+        'Vui lòng mở ca và nhập tiền mặt đầu ca trước khi bán vé tại quầy.',
+      );
+      openShiftModalWithDefault();
+      return;
+    }
+    if (isTheaterMismatch) {
+      toast.warning(
+        'Lệch cụm rạp với ca đang mở',
+        `Ca #${activeShift.id} đang mở tại ${activeShift.theater?.name || activeShift.theaterName}. Vui lòng chọn suất chiếu đúng rạp hoặc chốt ca hiện tại.`,
+      );
+      return;
+    }
     if (!selectedShowtimeId || selectedSeats.length === 0) {
       toast.warning('Chưa chọn ghế', 'Vui lòng chọn ít nhất 1 ghế trên sơ đồ.');
       return;
@@ -281,10 +346,14 @@ export const AdminPosPage: React.FC = () => {
   const handleCloseShift = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeShift) return;
+    if (shiftClosingCashInput.trim() === '' || Number(shiftClosingCashInput) < 0) {
+      toast.warning('Chưa nhập tiền thực đếm', 'Vui lòng đếm tiền mặt trong két và nhập số tiền thực tế.');
+      return;
+    }
     setShiftSaving(true);
     try {
       const closed = await api.post<any, any>(`/pos-shifts/${activeShift.id}/close`, {
-        closingCash: Number(shiftClosingCash),
+        closingCash: Number(shiftClosingCashInput),
         notes: shiftNotes.trim() || undefined,
       });
       const variance = Number(closed.cashVariance || 0);
@@ -295,7 +364,9 @@ export const AdminPosPage: React.FC = () => {
           : `Chênh lệch két: ${variance > 0 ? '+' : ''}${variance.toLocaleString('vi-VN')}đ`,
       );
       setActiveShift(null);
+      setClosedShiftReport(closed);
       setShowCloseShiftModal(false);
+      setShiftClosingCashInput('');
       setShiftNotes('');
     } catch (err: any) {
       toast.error('Không thể chốt ca thu ngân', err.message);
@@ -329,49 +400,57 @@ export const AdminPosPage: React.FC = () => {
       <div className="rounded-2xl border border-white/10 bg-[#141923] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {activeShift ? (
           <>
-            <div className="flex flex-wrap items-center gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-bold">
                 <Wallet className="w-3.5 h-3.5" />
                 <span>Ca #{activeShift.id} Đang Mở</span>
               </span>
+              <span className="text-slate-200 font-semibold">
+                {activeShift.theater?.name || activeShift.theaterName || `Rạp #${activeShift.theaterId}`}
+              </span>
+              {activeShift.openedAt && (
+                <span className="text-slate-400 font-mono">
+                  Mở lúc{' '}
+                  {new Date(activeShift.openedAt).toLocaleString('vi-VN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    day: '2-digit',
+                    month: '2-digit',
+                  })}
+                </span>
+              )}
               <span className="text-slate-300">
-                Tiền đầu ca: <strong className="font-mono text-white">{Number(activeShift.openingCash).toLocaleString('vi-VN')}đ</strong>
+                Tiền đầu ca:{' '}
+                <strong className="font-mono text-white">
+                  {Number(activeShift.openingCash).toLocaleString('vi-VN')}đ
+                </strong>
               </span>
-              <span className="text-slate-300">
-                Thu TM: <strong className="font-mono text-emerald-300">{Number(activeShift.cashSales).toLocaleString('vi-VN')}đ</strong>
-              </span>
-              <span className="text-slate-300">
-                Thẻ/QR: <strong className="font-mono text-sky-300">{(Number(activeShift.cardSales) + Number(activeShift.qrSales)).toLocaleString('vi-VN')}đ</strong>
-              </span>
-              <span className="text-slate-400">
-                ({activeShift.ordersCount} đơn)
-              </span>
+              <span className="text-slate-400">({activeShift.ordersCount} đơn)</span>
             </div>
             <button
               type="button"
               onClick={() => {
-                setShiftClosingCash(Number(activeShift.openingCash) + Number(activeShift.cashSales));
+                setShiftClosingCashInput('');
                 setShiftNotes('');
                 setShowCloseShiftModal(true);
               }}
-              className="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 text-xs font-bold cursor-pointer w-fit"
+              className="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 text-xs font-bold cursor-pointer w-full sm:w-auto text-center shrink-0"
             >
-              Chốt Ca & Đối Soát Két
+              Chốt Ca &amp; Kiểm Két
             </button>
           </>
         ) : (
           <>
-            <div className="flex items-center gap-2 text-xs text-slate-300">
+            <div className="flex items-center gap-2 text-xs text-amber-200">
               <Wallet className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>Chưa mở ca thu ngân POS. Mở ca để theo dõi doanh thu &amp; tiền mặt trong két.</span>
+              <span>
+                Bắt buộc mở ca thu ngân POS và nhập tiền đầu ca trước khi bán vé tại quầy.
+              </span>
             </div>
             <button
               type="button"
-              onClick={() => {
-                setShiftNotes('');
-                setShowOpenShiftModal(true);
-              }}
-              className="px-4 py-2 rounded-xl btn-ncc-primary text-xs font-bold cursor-pointer w-fit"
+              onClick={openShiftModalWithDefault}
+              className="px-4 py-2 rounded-xl btn-ncc-primary text-xs font-bold cursor-pointer w-full sm:w-auto text-center shrink-0"
             >
               Mở Ca Thu Ngân
             </button>
@@ -382,29 +461,41 @@ export const AdminPosPage: React.FC = () => {
       {/* Showtime Picker */}
       <div className="rounded-2xl border border-white/10 bg-[#141923] p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <div className="flex-1 min-w-0">
-          <label htmlFor="pos-showtime" className="block text-xs font-bold text-[#8B9BB4] mb-1.5">
-            Chọn suất chiếu đang mở bán
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <label htmlFor="pos-showtime" className="text-xs font-bold text-[#8B9BB4]">
+              Chọn suất chiếu đang mở bán
+            </label>
+            {activeShift && (
+              <span className="text-[11px] font-semibold text-emerald-300">
+                Khóa theo ca #{activeShift.id} •{' '}
+                {activeShift.theater?.name || activeShift.theaterName}
+              </span>
+            )}
+          </div>
           <select
             id="pos-showtime"
-            disabled={loadingShowtimes}
+            disabled={loadingShowtimes || (Boolean(activeShift) && visibleShowtimes.length === 0)}
             value={selectedShowtimeId || ''}
             onChange={(e) => setSelectedShowtimeId(Number(e.target.value))}
-            className="w-full h-11 px-3.5 rounded-xl bg-[#0B0D13] border border-white/15 text-sm text-white focus:outline-none focus:border-[#FF575F]"
+            className="w-full h-11 px-3.5 rounded-xl bg-[#0B0D13] border border-white/15 text-sm text-white focus:outline-none focus:border-[#FF575F] disabled:opacity-60"
           >
-            {showtimes.map((st) => (
-              <option key={st.id} value={st.id}>
-                {st.movie?.title} — {st.room?.theater?.name} ({st.room?.name} •{' '}
-                {st.room?.screenType || '2D Digital'}) •{' '}
-                {new Date(st.startTime).toLocaleString('vi-VN', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  day: '2-digit',
-                  month: '2-digit',
-                })}{' '}
-                • {Number(st.effectivePrice ?? st.price).toLocaleString('vi-VN')}đ
-              </option>
-            ))}
+            {activeShift && visibleShowtimes.length === 0 ? (
+              <option value="">Cụm rạp của ca đang mở hiện chưa có suất chiếu nào</option>
+            ) : (
+              visibleShowtimes.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.movie?.title} — {st.room?.theater?.name} ({st.room?.name} •{' '}
+                  {st.room?.screenType || '2D Digital'}) •{' '}
+                  {new Date(st.startTime).toLocaleString('vi-VN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    day: '2-digit',
+                    month: '2-digit',
+                  })}{' '}
+                  • {Number(st.effectivePrice ?? st.price).toLocaleString('vi-VN')}đ
+                </option>
+              ))
+            )}
           </select>
         </div>
 
@@ -622,17 +713,32 @@ export const AdminPosPage: React.FC = () => {
             </div>
           </div>
 
+          {!activeShift && (
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-200">
+              <span>Chưa mở ca thu ngân — hãy mở ca để kích hoạt bán vé.</span>
+              <button
+                type="button"
+                onClick={openShiftModalWithDefault}
+                className="font-bold text-white underline underline-offset-2 shrink-0 cursor-pointer"
+              >
+                Mở ca ngay
+              </button>
+            </div>
+          )}
+
           <button
             type="button"
-            disabled={submitting || selectedSeats.length === 0}
+            disabled={submitting || !activeShift || isTheaterMismatch || selectedSeats.length === 0}
             onClick={handlePosCheckout}
             className="btn-ncc-primary w-full h-11 rounded-full text-sm font-bold disabled:opacity-45 cursor-pointer"
           >
             {submitting
               ? 'Đang xuất vé...'
-              : paymentMethod === 'VIETQR'
-                ? 'Xác nhận đã nhận VietQR & Xuất vé'
-                : 'Thu tiền & Xuất vé POS'}
+              : !activeShift
+                ? 'Vui lòng mở ca trước khi bán'
+                : paymentMethod === 'VIETQR'
+                  ? 'Xác nhận đã nhận VietQR & Xuất vé'
+                  : 'Thu tiền & Xuất vé POS'}
           </button>
         </div>
       </div>
@@ -775,18 +881,18 @@ export const AdminPosPage: React.FC = () => {
                   className="w-full px-3.5 py-2.5 rounded-xl cinema-input"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowOpenShiftModal(false)}
-                  className="px-4 py-2 rounded-xl bg-white/[0.06] text-slate-200 font-bold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-white/[0.06] text-slate-200 font-bold cursor-pointer w-full sm:w-auto text-center"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={shiftSaving}
-                  className="px-5 py-2 rounded-xl bg-brand-gradient text-white font-bold cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-brand-gradient text-white font-bold cursor-pointer w-full sm:w-auto text-center"
                 >
                   {shiftSaving ? 'Đang mở...' : 'Xác Nhận Mở Ca'}
                 </button>
@@ -796,7 +902,7 @@ export const AdminPosPage: React.FC = () => {
         </div>
       )}
 
-      {/* Close Shift Modal */}
+      {/* Close Shift Modal (Blind Cash Count / Kiểm két mù) */}
       {showCloseShiftModal && activeShift && (
         <div
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
@@ -808,7 +914,7 @@ export const AdminPosPage: React.FC = () => {
           >
             <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
               <h2 className="font-display font-extrabold text-lg text-white">
-                Chốt Ca Thu Ngân #{activeShift.id}
+                Chốt Ca &amp; Kiểm Két #{activeShift.id}
               </h2>
               <button
                 type="button"
@@ -819,45 +925,49 @@ export const AdminPosPage: React.FC = () => {
               </button>
             </div>
             <div className="p-3.5 rounded-2xl bg-[#0B0D13] border border-white/10 space-y-1.5 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-400">Tiền đầu ca:</span>
-                <span className="font-mono text-white">{Number(activeShift.openingCash).toLocaleString('vi-VN')}đ</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Doanh thu tiền mặt ({activeShift.ordersCount} đơn):</span>
-                <span className="font-mono text-emerald-300">+{Number(activeShift.cashSales).toLocaleString('vi-VN')}đ</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Doanh thu Thẻ POS / VietQR:</span>
-                <span className="font-mono text-sky-300">{(Number(activeShift.cardSales) + Number(activeShift.qrSales)).toLocaleString('vi-VN')}đ</span>
-              </div>
-              <div className="flex justify-between pt-2 border-t border-white/10 font-bold">
-                <span className="text-slate-200">Tiền mặt dự kiến trong két:</span>
-                <span className="font-mono text-amber-300">
-                  {(Number(activeShift.openingCash) + Number(activeShift.cashSales)).toLocaleString('vi-VN')}đ
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-400">Cụm rạp:</span>
+                <span className="font-semibold text-white text-right">
+                  {activeShift.theater?.name || activeShift.theaterName || `Rạp #${activeShift.theaterId}`}
                 </span>
               </div>
+              {activeShift.openedAt && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-400">Giờ mở ca:</span>
+                  <span className="font-mono text-slate-200">
+                    {new Date(activeShift.openedAt).toLocaleString('vi-VN')}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-400">Tiền mặt đầu ca:</span>
+                <span className="font-mono text-white">
+                  {Number(activeShift.openingCash).toLocaleString('vi-VN')}đ
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-400">Số đơn đã xuất trong ca:</span>
+                <span className="font-mono text-slate-200">{activeShift.ordersCount} đơn</span>
+              </div>
             </div>
+            <p className="text-[11px] text-amber-200 bg-amber-500/10 border border-amber-400/30 rounded-xl px-3 py-2">
+              Chế độ kiểm két mù: tự đếm toàn bộ tiền mặt thực tế trong ngăn kéo và nhập vào ô bên dưới. Hệ thống sẽ đối soát chênh lệch sau khi xác nhận chốt ca.
+            </p>
             <form onSubmit={handleCloseShift} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-bold text-slate-200 mb-1">Tiền mặt thực tế kiểm đếm (VNĐ)</label>
+                <label className="block font-bold text-slate-200 mb-1">
+                  Tiền mặt thực tế kiểm đếm (VNĐ)
+                </label>
                 <input
                   type="number"
                   min={0}
+                  step={1000}
                   required
-                  value={shiftClosingCash}
-                  onChange={(e) => setShiftClosingCash(Number(e.target.value))}
+                  placeholder="Nhập số tiền mặt thực đếm..."
+                  value={shiftClosingCashInput}
+                  onChange={(e) => setShiftClosingCashInput(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl cinema-input font-mono font-bold"
                 />
-                {(() => {
-                  const expected = Number(activeShift.openingCash) + Number(activeShift.cashSales);
-                  const diff = Number(shiftClosingCash) - expected;
-                  return (
-                    <p className={`mt-1.5 font-mono font-bold ${diff === 0 ? 'text-emerald-400' : 'text-amber-300'}`}>
-                      Chênh lệch dự kiến: {diff > 0 ? '+' : ''}{diff.toLocaleString('vi-VN')}đ
-                    </p>
-                  );
-                })()}
               </div>
               <div>
                 <label className="block font-bold text-slate-200 mb-1">Ghi chú bàn giao</label>
@@ -868,23 +978,175 @@ export const AdminPosPage: React.FC = () => {
                   className="w-full px-3.5 py-2.5 rounded-xl cinema-input"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowCloseShiftModal(false)}
-                  className="px-4 py-2 rounded-xl bg-white/[0.06] text-slate-200 font-bold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-white/[0.06] text-slate-200 font-bold cursor-pointer w-full sm:w-auto text-center"
                 >
                   Đóng
                 </button>
                 <button
                   type="submit"
-                  disabled={shiftSaving}
-                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer"
+                  disabled={
+                    shiftSaving ||
+                    shiftClosingCashInput.trim() === '' ||
+                    Number(shiftClosingCashInput) < 0
+                  }
+                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-45 text-white font-bold cursor-pointer w-full sm:w-auto text-center"
                 >
                   {shiftSaving ? 'Đang chốt ca...' : 'Xác Nhận Chốt Ca'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Post-Close Z-Report Reconciliation Modal */}
+      {closedShiftReport && (
+        <div
+          className="fixed inset-0 z-[110] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setClosedShiftReport(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-scale-in w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl bg-[#121722] border border-white/15 p-5 sm:p-6 space-y-4 shadow-float"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+              <div className="min-w-0">
+                <h2 className="font-display font-extrabold text-lg text-white">
+                  Biên bản chốt ca #{closedShiftReport.id}
+                </h2>
+                <p className="text-xs text-[#8B9BB4] mt-0.5">
+                  {closedShiftReport.theater?.name ||
+                    closedShiftReport.theaterName ||
+                    `Rạp #${closedShiftReport.theaterId}`}
+                </p>
+                {closedShiftReport.openedAt && (
+                  <p className="text-[11px] font-mono text-slate-400 mt-0.5">
+                    {new Date(closedShiftReport.openedAt).toLocaleString('vi-VN')} →{' '}
+                    {closedShiftReport.closedAt
+                      ? new Date(closedShiftReport.closedAt).toLocaleString('vi-VN')
+                      : 'Hiện tại'}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setClosedShiftReport(null)}
+                aria-label="Đóng biên bản chốt ca"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#0B0D13] border border-white/10 space-y-1.5 text-xs">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 pb-1">
+                Doanh thu ca ({closedShiftReport.ordersCount} đơn)
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Tiền mặt (CASH):</span>
+                <span className="font-mono font-semibold text-emerald-300">
+                  {Number(closedShiftReport.cashSales).toLocaleString('vi-VN')}đ
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Thẻ POS (POS_CARD):</span>
+                <span className="font-mono font-semibold text-sky-300">
+                  {Number(closedShiftReport.cardSales).toLocaleString('vi-VN')}đ
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Chuyển khoản (VIETQR):</span>
+                <span className="font-mono font-semibold text-sky-300">
+                  {Number(closedShiftReport.qrSales).toLocaleString('vi-VN')}đ
+                </span>
+              </div>
+              <div className="flex justify-between pt-1.5 border-t border-white/10 font-bold">
+                <span className="text-white">Tổng doanh thu ca:</span>
+                <span className="font-mono text-white">
+                  {(
+                    Number(closedShiftReport.cashSales) +
+                    Number(closedShiftReport.cardSales) +
+                    Number(closedShiftReport.qrSales)
+                  ).toLocaleString('vi-VN')}
+                  đ
+                </span>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#0B0D13] border border-white/10 space-y-1.5 text-xs">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 pb-1">
+                Đối soát két tiền mặt
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Tiền mặt đầu ca:</span>
+                <span className="font-mono text-white">
+                  {Number(closedShiftReport.openingCash).toLocaleString('vi-VN')}đ
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Thu tiền mặt trong ca:</span>
+                <span className="font-mono text-emerald-300">
+                  +{Number(closedShiftReport.cashSales).toLocaleString('vi-VN')}đ
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Tiền mặt dự kiến:</span>
+                <span className="font-mono font-semibold text-white">
+                  {Number(closedShiftReport.expectedCash).toLocaleString('vi-VN')}đ
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Tiền mặt thực đếm:</span>
+                <span className="font-mono font-semibold text-white">
+                  {Number(closedShiftReport.closingCash).toLocaleString('vi-VN')}đ
+                </span>
+              </div>
+              {(() => {
+                const variance = Number(closedShiftReport.cashVariance || 0);
+                const badgeClass =
+                  variance === 0
+                    ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
+                    : variance > 0
+                      ? 'bg-amber-500/15 border-amber-400/35 text-amber-200'
+                      : 'bg-rose-500/15 border-rose-400/35 text-rose-200';
+                const label =
+                  variance === 0
+                    ? 'Khớp két 100% (0đ)'
+                    : variance > 0
+                      ? `Thừa +${variance.toLocaleString('vi-VN')}đ`
+                      : `Thiếu ${variance.toLocaleString('vi-VN')}đ`;
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+                    <span className="font-bold text-white">Chênh lệch két:</span>
+                    <span className={`px-2.5 py-1 rounded-lg border font-mono font-bold ${badgeClass}`}>
+                      {label}
+                    </span>
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-3 pt-2 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="btn-ncc-outline h-10 px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer w-full sm:w-auto"
+              >
+                <Printer className="w-4 h-4" aria-hidden="true" />
+                <span>In biên bản</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setClosedShiftReport(null)}
+                className="btn-ncc-primary h-10 px-6 rounded-full text-xs font-semibold cursor-pointer w-full sm:w-auto justify-center"
+              >
+                Đóng
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -396,7 +396,19 @@ describe('Phase 3 Chain Operations, Seat Designer, Emergency Cancel, Shifts & Sc
   });
 
   it('POS Shift lifecycle tracks CASH / POS_CARD / VIETQR sales and calculates cash variance on close', async () => {
-    const { posShiftsService, bookingsService, staffTheater1 } = createPhase3Context();
+    const { posShiftsService, bookingsService, showtimesService, adminActor, staffTheater1 } =
+      createPhase3Context();
+
+    // Must open shift before selling POS tickets
+    await assert.rejects(
+      () =>
+        bookingsService.createPosBooking(staffTheater1, {
+          showtimeId: 1,
+          seatIds: [1],
+          paymentMethod: PaymentMethod.CASH,
+        }),
+      BadRequestException,
+    );
 
     // Open shift
     const shift = await posShiftsService.openShift(staffTheater1, {
@@ -449,6 +461,41 @@ describe('Phase 3 Chain Operations, Seat Designer, Emergency Cancel, Shifts & Sc
     assert.equal(closed.status, ShiftStatus.CLOSED);
     assert.equal(closed.expectedCash, expectedCash);
     assert.equal(closed.cashVariance, -15000);
+
+    // Cannot sell POS ticket after closing shift
+    await assert.rejects(
+      () =>
+        bookingsService.createPosBooking(staffTheater1, {
+          showtimeId: 1,
+          seatIds: [7],
+          paymentMethod: PaymentMethod.CASH,
+        }),
+      BadRequestException,
+    );
+
+    // Admin with open shift on Theater 1 cannot sell showtime in Theater 2
+    await posShiftsService.openShift(adminActor, {
+      theaterId: 1,
+      openingCash: 500000,
+    });
+    const stT2 = await showtimesService.createShowtime(
+      {
+        movieId: 1,
+        roomId: 3,
+        startTime: new Date(Date.now() + 72 * 3600 * 1000).toISOString(),
+        price: 110000,
+      },
+      adminActor,
+    );
+    await assert.rejects(
+      () =>
+        bookingsService.createPosBooking(adminActor, {
+          showtimeId: stT2.id,
+          seatIds: [1],
+          paymentMethod: PaymentMethod.CASH,
+        }),
+      BadRequestException,
+    );
   });
 
   it('Branch-scoped RBAC blocks cross-theater POS, check-in, concessions and enforces assignment rules', async () => {
@@ -456,6 +503,7 @@ describe('Phase 3 Chain Operations, Seat Designer, Emergency Cancel, Shifts & Sc
       showtimesService,
       bookingsService,
       concessionsService,
+      posShiftsService,
       adminService,
       adminActor,
       staffTheater1,
@@ -483,7 +531,11 @@ describe('Phase 3 Chain Operations, Seat Designer, Emergency Cancel, Shifts & Sc
       ForbiddenException,
     );
 
-    // Admin CAN sell POS ticket in Theater 2, then staffTheater1 CANNOT check it in
+    // Admin CAN sell POS ticket in Theater 2 (when shift opened in Theater 2), then staffTheater1 CANNOT check it in
+    await posShiftsService.openShift(adminActor, {
+      theaterId: 2,
+      openingCash: 500000,
+    });
     const posTheater2 = await bookingsService.createPosBooking(adminActor, {
       showtimeId: stTheater2.id,
       seatIds: [2],

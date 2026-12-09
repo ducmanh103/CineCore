@@ -313,6 +313,7 @@ describe('Phase 4 Multi-Dimensional Analytics, Occupancy, Shift Reconciliation &
     const {
       adminService,
       showtimesService,
+      posShiftsService,
       bookingsService,
       paymentsService,
       adminActor,
@@ -339,6 +340,10 @@ describe('Phase 4 Multi-Dimensional Analytics, Occupancy, Shift Reconciliation &
       },
       adminActor,
     );
+
+    await posShiftsService.openShift(staffTheater1, {
+      openingCash: 500000,
+    });
 
     const b1 = await bookingsService.createPosBooking(staffTheater1, {
       showtimeId: st1.id,

@@ -187,6 +187,60 @@ export class PosShiftsService {
   }
 
   /**
+   * Bắt buộc nhân viên phải đang mở ca thu ngân POS và ca đó phải thuộc đúng cụm rạp của suất chiếu.
+   */
+  async requireActiveShiftForSale(
+    staffId: number,
+    theaterId: number,
+    tx?: any,
+  ): Promise<{ id: number; theaterId: number; theaterName: string }> {
+    if (this.prisma.isConnected()) {
+      const client = tx || this.prisma;
+      const openShift = await client.posShift.findFirst({
+        where: { staffId, status: ShiftStatus.OPEN },
+        include: { theater: { select: { id: true, name: true } } },
+        orderBy: { openedAt: 'desc' },
+      });
+      if (!openShift) {
+        throw new BadRequestException(
+          'Bạn chưa mở ca thu ngân POS. Vui lòng mở ca và nhập tiền đầu ca trước khi xuất vé.',
+        );
+      }
+      if (openShift.theaterId !== theaterId) {
+        const shiftTheaterName = openShift.theater?.name || `rạp #${openShift.theaterId}`;
+        throw new BadRequestException(
+          `Ca thu ngân #${openShift.id} đang mở tại ${shiftTheaterName}. Bạn chỉ được bán vé đúng cụm rạp của ca đang mở hoặc chốt ca trước khi đổi rạp.`,
+        );
+      }
+      return {
+        id: openShift.id,
+        theaterId: openShift.theaterId,
+        theaterName: openShift.theater?.name || '',
+      };
+    }
+
+    const openShift = this.fallbackShifts.find(
+      (s) => s.staffId === staffId && s.status === ShiftStatus.OPEN,
+    );
+    if (!openShift) {
+      throw new BadRequestException(
+        'Bạn chưa mở ca thu ngân POS. Vui lòng mở ca và nhập tiền đầu ca trước khi xuất vé.',
+      );
+    }
+    if (openShift.theaterId !== theaterId) {
+      const shiftTheaterName = openShift.theaterName || `rạp #${openShift.theaterId}`;
+      throw new BadRequestException(
+        `Ca thu ngân #${openShift.id} đang mở tại ${shiftTheaterName}. Bạn chỉ được bán vé đúng cụm rạp của ca đang mở hoặc chốt ca trước khi đổi rạp.`,
+      );
+    }
+    return {
+      id: openShift.id,
+      theaterId: openShift.theaterId,
+      theaterName: openShift.theaterName,
+    };
+  }
+
+  /**
    * Ghi nhận doanh thu từ một giao dịch bán vé POS thành công vào ca đang mở (nếu có).
    */
   async recordPosOrderSale(

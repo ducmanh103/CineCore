@@ -1408,6 +1408,9 @@ export class BookingsService {
         if (staffActor) {
           assertTheaterScope(staffActor, st.room.theater.id, 'bán vé tại quầy POS');
         }
+        if (this.posShiftsService) {
+          await this.posShiftsService.requireActiveShiftForSale(staffId, st.room.theater.id);
+        }
 
         const now = new Date();
         const conflict = this.fallbackTickets.find(
@@ -1635,6 +1638,9 @@ export class BookingsService {
       if (staffActor) {
         assertTheaterScope(staffActor, showtime.room.theaterId, 'bán vé tại quầy POS');
       }
+      if (this.posShiftsService) {
+        await this.posShiftsService.requireActiveShiftForSale(staffId, showtime.room.theaterId);
+      }
       if (new Date(showtime.endTime) <= new Date()) {
         throw new BadRequestException('Suất chiếu đã kết thúc.');
       }
@@ -1713,6 +1719,14 @@ export class BookingsService {
         const encryptedCustomerEmail = customerEmail
           ? this.piiCrypto?.encrypt(customerEmail.trim().toLowerCase()) || customerEmail
           : null;
+
+        if (this.posShiftsService) {
+          await this.posShiftsService.requireActiveShiftForSale(
+            staffId,
+            showtime.room.theaterId,
+            tx,
+          );
+        }
 
         const shiftId = await this.posShiftsService?.recordPosOrderSale(
           {
