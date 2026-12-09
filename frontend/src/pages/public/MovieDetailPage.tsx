@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { api } from '../../api/axios';
 import { Movie, Showtime } from '../../types';
 import { DEFAULT_LANDING_DATA } from '../../constants/defaultLandingData';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useUiStore } from '../../store/uiStore';
 import { getCensorshipText } from '../../components/movies/HeroCarousel';
+import { goBackOrFallback } from '../../utils/navigation';
 import { Play, ArrowLeft, Ticket, MapPin, X } from 'lucide-react';
 
 const toLocalDateStr = (d: Date) =>
@@ -13,9 +14,11 @@ const toLocalDateStr = (d: Date) =>
 
 export const MovieDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [movie, setMovie] = useState<Movie | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedDate, setSelectedDate] = useState<string>('');
+  const [selectedDate, setSelectedDate] = useState<string>(searchParams.get('date') || '');
   const [showFullSynopsis, setShowFullSynopsis] = useState(false);
   const { openTrailer } = useUiStore();
 
@@ -57,10 +60,22 @@ export const MovieDetailPage: React.FC = () => {
   }, [movie?.showtimes]);
 
   useEffect(() => {
+    const urlDate = searchParams.get('date');
+    if (urlDate && showtimeDates.includes(urlDate)) {
+      setSelectedDate(urlDate);
+      return;
+    }
     if (showtimeDates.length > 0 && !showtimeDates.includes(selectedDate)) {
       setSelectedDate(showtimeDates[0]);
     }
-  }, [showtimeDates, selectedDate]);
+  }, [showtimeDates, selectedDate, searchParams]);
+
+  const handleSelectDate = (dateStr: string) => {
+    setSelectedDate(dateStr);
+    const next = new URLSearchParams(searchParams);
+    next.set('date', dateStr);
+    setSearchParams(next, { replace: true });
+  };
 
   const groupedByTheater = useMemo(() => {
     if (!movie?.showtimes?.length) return [];
@@ -151,7 +166,18 @@ export const MovieDetailPage: React.FC = () => {
           <div className="absolute inset-0 bg-gradient-to-b from-[#10141B]/70 via-[#10141B]/80 to-[#10141B]" />
         </div>
 
-        <div className="relative z-20 mx-auto w-full max-w-4xl px-4 sm:px-6 py-10 xl:py-14">
+        <div className="relative z-20 mx-auto w-full max-w-4xl px-4 sm:px-6 pt-6 pb-10 xl:pt-8 xl:pb-14">
+          <div className="mb-5">
+            <button
+              type="button"
+              onClick={() => goBackOrFallback(navigate, '/movies')}
+              className="btn-ncc-outline h-9 px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Quay lại</span>
+            </button>
+          </div>
+
           <div className="flex flex-col md:flex-row gap-7 xl:gap-10 items-start">
             {/* Left Rounded-XL Poster (238px on XL like NCC) */}
             <div className="w-[170px] sm:w-[210px] xl:w-[238px] aspect-[2/3] rounded-xl overflow-hidden shadow-2xl border border-white/15 shrink-0 mx-auto md:mx-0">
@@ -163,7 +189,7 @@ export const MovieDetailPage: React.FC = () => {
             </div>
 
             {/* Right Movie Details */}
-            <div className="flex-1 text-sm space-y-2.5">
+            <div className="min-w-0 flex-1 text-sm space-y-2.5">
               <div className="flex items-center gap-3 flex-wrap">
                 <h1 className="font-bold text-xl sm:text-2xl uppercase text-white leading-snug">
                   {movie.title} - {movie.ageRating || 'P'}
@@ -201,7 +227,7 @@ export const MovieDetailPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowFullSynopsis(true)}
-                  className="group inline-flex items-center gap-2 text-sm sm:text-base font-medium text-white/85 hover:text-white transition-colors cursor-pointer"
+                  className="group inline-flex items-center gap-2 min-h-[40px] py-2 text-sm sm:text-base font-medium text-white/85 hover:text-white transition-colors cursor-pointer"
                 >
                   <span className="relative">
                     Chi tiết nội dung
@@ -233,8 +259,9 @@ export const MovieDetailPage: React.FC = () => {
         <div
           role="tablist"
           aria-label="Chọn ngày xem phim"
-          className="flex h-[90px] justify-start sm:justify-center bg-[#1A1D23] border-y border-white/10 overflow-x-auto no-scrollbar"
+          className="flex h-[90px] justify-start bg-[#1A1D23] border-y border-white/10 overflow-x-auto no-scrollbar"
         >
+          <div className="flex h-full w-fit mx-auto px-2 sm:px-4">
           {showtimeDates.map((dStr, idx) => {
             const d = new Date(dStr);
             const active = selectedDate === dStr;
@@ -251,7 +278,7 @@ export const MovieDetailPage: React.FC = () => {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setSelectedDate(dStr)}
+                onClick={() => handleSelectDate(dStr)}
                 className={`w-[84px] shrink-0 h-full flex flex-col items-center justify-center text-xs transition-colors cursor-pointer ${
                   active
                     ? 'bg-red-600 text-white font-semibold'
@@ -264,6 +291,7 @@ export const MovieDetailPage: React.FC = () => {
               </button>
             );
           })}
+          </div>
         </div>
 
         {/* 3. Centered Max-W-4XL Showtime Pill Buttons */}
@@ -294,7 +322,7 @@ export const MovieDetailPage: React.FC = () => {
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-white/10">
                     <h2 className="font-bold text-base text-white flex items-center gap-2">
-                      <MapPin className="w-4 h-4 text-[#FF575F]" aria-hidden="true" />
+                      <MapPin className="w-4 h-4 text-[#FF575F] shrink-0" aria-hidden="true" />
                       <span>{group.theaterName}</span>
                     </h2>
                     {group.theaterAddress && (
@@ -342,17 +370,17 @@ export const MovieDetailPage: React.FC = () => {
             aria-modal="true"
             aria-label={`Nội dung phim ${movie.title}`}
             onClick={(e) => e.stopPropagation()}
-            className="animate-scale-in w-full max-w-lg rounded-2xl bg-[#1A1D23] border border-white/15 p-6 space-y-4 shadow-float"
+            className="animate-scale-in w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-2xl bg-[#1A1D23] border border-white/15 p-5 sm:p-6 space-y-4 shadow-float"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="font-bold text-base uppercase text-white">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+              <h3 className="font-bold text-base uppercase text-white min-w-0">
                 Chi tiết nội dung — {movie.title}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowFullSynopsis(false)}
                 aria-label="Đóng"
-                className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-lg text-white/60 hover:text-white hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>

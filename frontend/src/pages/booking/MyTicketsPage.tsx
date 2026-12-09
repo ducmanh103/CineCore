@@ -179,7 +179,7 @@ export const MyTicketsPage: React.FC = () => {
         </div>
 
         {tickets.length > 0 && (
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-white/[0.04] border border-white/10 w-fit">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-white/[0.04] border border-white/10 max-w-full w-full sm:w-fit">
             {(
               [
                 { id: 'ALL', label: `Tất cả (${tickets.length})` },
@@ -220,7 +220,7 @@ export const MyTicketsPage: React.FC = () => {
 
       {/* Content */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-64 rounded-3xl" />
           ))}
@@ -248,7 +248,7 @@ export const MyTicketsPage: React.FC = () => {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
           {filteredTickets.map((t) => {
             const isBooked = t.status === 'BOOKED';
             const isCheckedIn = t.status === 'CHECKED_IN';
@@ -267,7 +267,7 @@ export const MyTicketsPage: React.FC = () => {
                 className="relative cinema-card rounded-3xl overflow-hidden flex flex-col justify-between"
               >
                 {/* Top Boarding Pass Section */}
-                <div className="p-6 flex items-start gap-4">
+                <div className="p-4 sm:p-6 flex items-start gap-3 sm:gap-4">
                   {t.showtime?.movie?.posterUrl && (
                     <img
                       src={t.showtime.movie.posterUrl}
@@ -367,7 +367,7 @@ export const MyTicketsPage: React.FC = () => {
                 </div>
 
                 {/* Bottom Stub & QR */}
-                <div className="p-6 pt-5 bg-[#0A0E19]/90 flex items-center justify-between gap-4">
+                <div className="p-4 sm:p-6 pt-4 sm:pt-5 bg-[#0A0E19]/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-2.5 flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 text-xs text-slate-300 font-mono font-semibold">
                       <Calendar className="w-3.5 h-3.5 text-rose-400 shrink-0" aria-hidden="true" />
@@ -435,7 +435,7 @@ export const MyTicketsPage: React.FC = () => {
                           type="button"
                           disabled={payingCode === t.bookingCode || isHoldExpired}
                           onClick={() => handleResumeVnpay(t.bookingCode)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-45 text-slate-950 text-xs font-bold shadow-sm transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-45 text-slate-950 text-xs font-bold shadow-sm transition-colors cursor-pointer"
                         >
                           <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>
@@ -449,7 +449,7 @@ export const MyTicketsPage: React.FC = () => {
                           type="button"
                           disabled={actionCode === `hold:${t.bookingCode}`}
                           onClick={() => handleCancelHold(t.bookingCode)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/40 text-xs font-semibold text-slate-200 hover:text-rose-200 transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 py-2 min-h-[36px] rounded-xl bg-white/[0.06] hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/40 text-xs font-semibold text-slate-200 hover:text-rose-200 transition-colors cursor-pointer"
                         >
                           <Ban className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Hủy giữ chỗ</span>
@@ -463,7 +463,7 @@ export const MyTicketsPage: React.FC = () => {
                           type="button"
                           disabled={actionCode === `mail:${t.bookingCode}`}
                           onClick={() => handleResendEmail(t.bookingCode)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer"
                         >
                           <Mail className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
                           <span>
@@ -476,7 +476,7 @@ export const MyTicketsPage: React.FC = () => {
                             type="button"
                             disabled={actionCode === `cancel:${t.bookingCode}`}
                             onClick={() => handleCancelPaidBooking(t.bookingCode)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/30 text-xs font-semibold text-rose-200 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 px-3 py-2 min-h-[36px] rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/30 text-xs font-semibold text-rose-200 transition-colors cursor-pointer"
                           >
                             <Ban className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Hủy vé</span>
@@ -492,7 +492,7 @@ export const MyTicketsPage: React.FC = () => {
                       type="button"
                       onClick={() => setZoomTicket(t)}
                       aria-label={`Phóng to mã QR vé ${t.bookingCode}`}
-                      className="group relative p-2 rounded-2xl bg-white shadow-md hover:ring-2 hover:ring-rose-500 transition-all shrink-0 cursor-pointer"
+                      className="group relative p-2 rounded-2xl bg-white shadow-md hover:ring-2 hover:ring-rose-500 transition-all shrink-0 self-center sm:self-auto cursor-pointer"
                     >
                       <QrCodeSvg value={qrValue} size={68} />
                       <span className="absolute inset-0 rounded-2xl bg-slate-950/65 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -518,7 +518,7 @@ export const MyTicketsPage: React.FC = () => {
             aria-modal="true"
             aria-label={`Mã soát vé ${zoomTicket.bookingCode}`}
             onClick={(e) => e.stopPropagation()}
-            className="animate-scale-in w-full max-w-sm rounded-3xl action-panel p-6 text-center space-y-5"
+            className="animate-scale-in w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-3xl action-panel p-5 sm:p-6 text-center space-y-5"
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#FF575F]">
@@ -528,7 +528,7 @@ export const MyTicketsPage: React.FC = () => {
                 type="button"
                 onClick={() => setZoomTicket(null)}
                 aria-label="Đóng cửa sổ QR"
-                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer"
+                className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>

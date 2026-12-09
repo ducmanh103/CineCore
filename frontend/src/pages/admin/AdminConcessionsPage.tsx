@@ -105,11 +105,11 @@ export const AdminConcessionsPage: React.FC = () => {
           </h1>
         </div>
 
-        <div className="inline-flex p-1 rounded-2xl bg-white/[0.04] border border-white/10 w-fit">
+        <div className="inline-flex p-1 rounded-2xl bg-white/[0.04] border border-white/10 max-w-full w-full sm:w-fit overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setTab('QUEUE')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
               tab === 'QUEUE' ? 'btn-ncc-primary text-white' : 'text-slate-300'
             }`}
           >
@@ -118,7 +118,7 @@ export const AdminConcessionsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setTab('CATALOG')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
               tab === 'CATALOG' ? 'btn-ncc-primary text-white' : 'text-slate-300'
             }`}
           >
@@ -131,7 +131,7 @@ export const AdminConcessionsPage: React.FC = () => {
         <Skeleton className="h-72 rounded-2xl" />
       ) : tab === 'QUEUE' ? (
         <div className="rounded-2xl border border-white/10 bg-[#141923] overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[660px] text-left text-xs">
             <thead className="bg-white/[0.04] text-[#8B9BB4] uppercase text-[11px]">
               <tr>
                 <th className="px-4 py-3">Mã đơn</th>
@@ -187,7 +187,7 @@ export const AdminConcessionsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handleUpdatePickup(ord.bookingCode, 'PREPARING')}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 font-bold cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px] rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 font-bold whitespace-nowrap cursor-pointer"
                             >
                               <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>Chuẩn bị</span>
@@ -196,7 +196,7 @@ export const AdminConcessionsPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleUpdatePickup(ord.bookingCode, 'PICKED_UP')}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px] rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold whitespace-nowrap cursor-pointer"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Đã giao</span>
@@ -217,7 +217,7 @@ export const AdminConcessionsPage: React.FC = () => {
           {isAdmin && (
             <form
               onSubmit={handleCreateItem}
-              className="rounded-2xl border border-white/10 bg-[#141923] p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
+              className="rounded-2xl border border-white/10 bg-[#141923] p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
             >
               <input
                 type="text"
@@ -250,13 +250,15 @@ export const AdminConcessionsPage: React.FC = () => {
             </form>
           )}
 
-          <div className="flex items-center gap-3">
-            <Package className="w-4 h-4 text-sky-400" aria-hidden="true" />
-            <span className="text-xs font-bold text-[#8B9BB4]">Xem &amp; chỉnh tồn kho tại rạp:</span>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2">
+              <Package className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+              <span className="text-xs font-bold text-[#8B9BB4]">Xem &amp; chỉnh tồn kho tại rạp:</span>
+            </div>
             <select
               value={selectedTheaterId}
               onChange={(e) => setSelectedTheaterId(Number(e.target.value))}
-              className="h-9 px-3 rounded-xl bg-[#141923] border border-white/15 text-xs text-white"
+              className="w-full sm:w-auto max-w-full h-9 px-3 rounded-xl bg-[#141923] border border-white/15 text-xs text-white"
             >
               {theaters.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -267,7 +269,7 @@ export const AdminConcessionsPage: React.FC = () => {
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-[#141923] overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[660px] text-left text-xs">
               <thead className="bg-white/[0.04] text-[#8B9BB4] uppercase text-[11px]">
                 <tr>
                   <th className="px-4 py-3">Sản phẩm</th>
@@ -303,14 +305,14 @@ export const AdminConcessionsPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleUpdateStock(item.id, qty + 20, true)}
-                            className="px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold cursor-pointer"
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold whitespace-nowrap cursor-pointer"
                           >
                             +20 phần
                           </button>
                           <button
                             type="button"
                             onClick={() => handleUpdateStock(item.id, qty, !avail)}
-                            className="px-3 py-1 rounded-lg bg-white/10 text-slate-200 font-bold cursor-pointer"
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/10 text-slate-200 font-bold whitespace-nowrap cursor-pointer"
                           >
                             {avail ? 'Tạm hết' : 'Mở bán'}
                           </button>

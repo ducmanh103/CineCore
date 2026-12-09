@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, useLocation, Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/axios';
 import { useAuthStore } from '../../store/authStore';
 import { toast } from '../../store/uiStore';
+import { getPostAuthDestination, isSafeInternalRedirect } from '../../utils/navigation';
 import {
   Clapperboard,
   Lock,
@@ -21,10 +22,18 @@ export const LoginPage: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const { setUser } = useAuthStore();
+  const { user, isAuthenticated, isLoading: authLoading, setUser } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get('redirect') || '';
+  const justSubmittedRef = useRef(false);
+
+  useEffect(() => {
+    if (!authLoading && isAuthenticated && !justSubmittedRef.current) {
+      navigate(getPostAuthDestination(user?.role, redirectTo), { replace: true });
+    }
+  }, [authLoading, isAuthenticated, user?.role, redirectTo, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,25 +44,31 @@ export const LoginPage: React.FC = () => {
       const res = await api.post<any, any>('/auth/login', { username, password });
 
       if (res.requiresMfa) {
+        justSubmittedRef.current = true;
         const q = new URLSearchParams({ challengeId: res.challengeId });
         if (redirectTo) q.set('redirect', redirectTo);
         toast.info('Xác nhận đăng nhập', 'Vui lòng nhập mã xác thực gồm 6 chữ số đã được gửi tới bạn.');
-        navigate(`/auth/verify-mfa?${q.toString()}`);
+        navigate(`/auth/verify-mfa?${q.toString()}`, {
+          replace: true,
+          state: location.state,
+        });
         return;
       }
 
+      justSubmittedRef.current = true;
       setUser(res.user);
       toast.success(
         `Xin chào, ${res.user.fullName || res.user.username}!`,
         'Chúc quý khách có những giây phút thưởng thức điện ảnh tuyệt vời.',
       );
 
-      if (redirectTo && redirectTo.startsWith('/')) {
-        navigate(redirectTo);
-      } else if (res.user.role === 'ADMIN' || res.user.role === 'STAFF') {
-        navigate('/admin');
+      const canGoBackToRedirect = Boolean(
+        (location.state as { canGoBackToRedirect?: boolean } | null)?.canGoBackToRedirect,
+      );
+      if (canGoBackToRedirect && isSafeInternalRedirect(redirectTo)) {
+        navigate(-1);
       } else {
-        navigate('/');
+        navigate(getPostAuthDestination(res.user.role, redirectTo), { replace: true });
       }
     } catch (err: any) {
       setError(err.message || 'Tên đăng nhập hoặc mật khẩu không chính xác.');
@@ -63,7 +78,7 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[78vh] flex items-center justify-center px-4 py-10">
+    <div className="min-h-[78vh] flex items-center justify-center px-4 py-6 sm:py-10">
       <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-11 rounded-[28px] overflow-hidden action-panel">
         {/* Left Cinema Membership Showcase */}
         <div className="hidden lg:flex lg:col-span-5 p-10 relative overflow-hidden bg-[#141923] border-r border-white/10 flex-col justify-between">
@@ -114,7 +129,7 @@ export const LoginPage: React.FC = () => {
         </div>
 
         {/* Right Login Form */}
-        <div className="lg:col-span-6 p-7 sm:p-10 flex flex-col justify-center space-y-6">
+        <div className="lg:col-span-6 p-5 sm:p-10 flex flex-col justify-center space-y-6">
           <div className="space-y-1.5">
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
               Đăng nhập
@@ -180,13 +195,13 @@ export const LoginPage: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Nhập mật khẩu"
-                  className="w-full pl-10 pr-10 py-3 rounded-xl cinema-input text-sm"
+                  className="w-full pl-10 pr-11 py-3 rounded-xl cinema-input text-sm"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((s) => !s)}
                   aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#8B9BB4] hover:text-white cursor-pointer"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-lg text-[#8B9BB4] hover:text-white cursor-pointer"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -208,7 +223,12 @@ export const LoginPage: React.FC = () => {
 
           <div className="pt-4 border-t border-white/10 text-center text-xs sm:text-sm text-[#8B9BB4]">
             Bạn chưa có tài khoản?{' '}
-            <Link to="/auth/register" className="text-[#FF575F] font-semibold hover:underline">
+            <Link
+              to={redirectTo ? `/auth/register?redirect=${encodeURIComponent(redirectTo)}` : '/auth/register'}
+              replace
+              state={location.state}
+              className="text-[#FF575F] font-semibold hover:underline"
+            >
               Đăng ký thành viên ngay
             </Link>
           </div>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Smartphone, CheckCircle2, Globe, Youtube, MessageCircle } from 'lucide-react';
+import { Smartphone, CheckCircle2, Globe, Youtube, MessageCircle, Building2 } from 'lucide-react';
 
 export const Footer: React.FC = () => {
 
@@ -14,24 +14,27 @@ export const Footer: React.FC = () => {
         <div className="mb-8 flex flex-wrap items-center justify-center gap-4 sm:gap-8">
           <div className="flex items-center gap-3.5">
             <a
-              href="#facebook"
-              onClick={(e) => e.preventDefault()}
+              href="https://www.facebook.com"
+              target="_blank"
+              rel="noopener noreferrer"
               aria-label="Fanpage Facebook"
               className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1877F2]/20 border border-[#1877F2]/40 text-[#60A5FA] transition-transform duration-300 hover:-translate-y-1"
             >
               <Globe className="w-4 h-4" aria-hidden="true" />
             </a>
             <a
-              href="#zalo"
-              onClick={(e) => e.preventDefault()}
+              href="https://zalo.me"
+              target="_blank"
+              rel="noopener noreferrer"
               aria-label="Zalo Official Account"
               className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 transition-transform duration-300 hover:-translate-y-1"
             >
               <MessageCircle className="w-4 h-4" aria-hidden="true" />
             </a>
             <a
-              href="#youtube"
-              onClick={(e) => e.preventDefault()}
+              href="https://www.youtube.com"
+              target="_blank"
+              rel="noopener noreferrer"
               aria-label="Kênh YouTube"
               className="flex h-10 w-10 items-center justify-center rounded-full bg-red-500/20 border border-red-400/40 text-red-400 transition-transform duration-300 hover:-translate-y-1"
             >
@@ -41,18 +44,18 @@ export const Footer: React.FC = () => {
 
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link
-              to="/showtimes"
+              to="/theaters"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/15 text-xs font-semibold text-white/90 transition-transform duration-300 hover:-translate-y-0.5"
             >
-              <Smartphone className="w-4 h-4 text-[#FF575F]" aria-hidden="true" />
-              <span>Tải trên Google Play</span>
+              <Building2 className="w-4 h-4 text-[#FF575F]" aria-hidden="true" />
+              <span>Hệ thống cụm rạp</span>
             </Link>
             <Link
               to="/showtimes"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/15 text-xs font-semibold text-white/90 transition-transform duration-300 hover:-translate-y-0.5"
             >
               <Smartphone className="w-4 h-4 text-amber-300" aria-hidden="true" />
-              <span>Tải trên App Store</span>
+              <span>Đặt vé trực tuyến</span>
             </Link>
             <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500/10 border border-sky-400/30 text-xs font-semibold text-sky-300">
               <CheckCircle2 className="w-4 h-4" aria-hidden="true" />

@@ -211,7 +211,7 @@ export const AdminDashboardPage: React.FC = () => {
       </div>
 
       {/* KPI Bento Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
         {kpis.map((k) => {
           const Icon = k.icon;
           return (
@@ -249,7 +249,7 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Channel Split + Top Movies */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-5 cinema-card rounded-3xl p-6 space-y-4">
+        <div className="lg:col-span-5 cinema-card rounded-3xl p-4 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display font-extrabold text-base text-slate-50">
               Cơ Cấu Kênh Bán Vé
@@ -270,7 +270,7 @@ export const AdminDashboardPage: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3 text-xs pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
             <div className="p-3.5 rounded-2xl bg-[#0B0F1A] border border-white/[0.08]">
               <span className="text-indigo-300 font-bold block">Online (Web/QR) • {onlinePct}%</span>
               <div className="font-mono text-base font-black text-white mt-1">
@@ -292,7 +292,7 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-7 cinema-card rounded-3xl p-6 space-y-4">
+        <div className="lg:col-span-7 cinema-card rounded-3xl p-4 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display font-extrabold text-base text-slate-50">
               Top 5 Phim Doanh Thu Cao Nhất
@@ -358,7 +358,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-300">
+          <table className="w-full min-w-[680px] text-left text-xs text-slate-300">
             <thead className="bg-[#0B0F1A] text-slate-400 uppercase text-[11px] font-bold border-b border-white/[0.08]">
               <tr>
                 <th className="py-3.5 px-5">Mã Vé</th>

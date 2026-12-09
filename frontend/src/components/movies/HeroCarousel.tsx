@@ -94,7 +94,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ movies }) => {
          ==================================================================== */}
       <div className="lg:hidden">
         {/* Top Clean 16:9 Widescreen Banner Stage with Silky Crossfade */}
-        <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden bg-[#0B0F19]">
+        <div className="relative aspect-[16/10] sm:aspect-[16/9] max-h-[260px] sm:max-h-[340px] md:max-h-[380px] w-full overflow-hidden bg-[#0B0F19]">
           {movies.map((m, idx) => {
             const active = idx === currentIdx;
             const src =
@@ -145,7 +145,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ movies }) => {
         </div>
 
         {/* Overlapping Compact Editorial Card Body */}
-        <div className="relative z-20 -mt-10 px-4 pb-5 space-y-4">
+        <div className="relative z-20 -mt-10 px-4 pb-5 max-w-3xl mx-auto space-y-4">
           <div className="flex items-end gap-3.5">
             {/* Mini Poster Crossfade Stack */}
             <div className="relative w-[88px] sm:w-[104px] aspect-[2/3] rounded-xl overflow-hidden border-2 border-white/20 bg-[#111622] shadow-2xl shrink-0">
@@ -197,10 +197,10 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ movies }) => {
           </p>
 
           {/* Clean Full-Width 2-Column Mobile Action Buttons */}
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5">
             <Link
               to={`/movies/${currentMovie.id}`}
-              className="btn-ncc-primary h-11 px-4 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2"
+              className="btn-ncc-primary h-11 px-4 sm:px-7 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2"
             >
               <Ticket className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Mua vé ngay</span>
@@ -210,7 +210,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ movies }) => {
               <button
                 type="button"
                 onClick={() => openTrailer(currentMovie)}
-                className="btn-ncc-trailer h-11 px-4 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+                className="btn-ncc-trailer h-11 px-4 sm:px-7 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
                 <span>Xem trailer</span>
@@ -218,7 +218,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ movies }) => {
             ) : (
               <Link
                 to={`/movies/${currentMovie.id}`}
-                className="btn-ncc-outline h-11 px-4 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center"
+                className="btn-ncc-outline h-11 px-4 sm:px-7 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center"
               >
                 Chi tiết phim
               </Link>
@@ -227,7 +227,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ movies }) => {
 
           {/* Mobile Slide Indicator Dots & Compact Controls */}
           <div className="flex items-center justify-between pt-1">
-            <div className="flex items-center gap-1.5" role="tablist" aria-label="Chọn slide phim">
+            <div className="flex items-center gap-0.5" role="tablist" aria-label="Chọn slide phim">
               {movies.map((m, idx) => {
                 const active = idx === currentIdx;
                 return (
@@ -238,10 +238,14 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ movies }) => {
                     aria-selected={active}
                     aria-label={`Slide ${idx + 1}: ${m.title}`}
                     onClick={() => goToSlide(idx)}
-                    className={`h-1.5 rounded-full transition-all duration-500 cursor-pointer ${
-                      active ? 'w-7 bg-[#FF385C]' : 'w-2 bg-white/25'
-                    }`}
-                  />
+                    className="h-9 px-1.5 inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <span
+                      className={`block h-1.5 rounded-full transition-all duration-500 ${
+                        active ? 'w-7 bg-[#FF385C]' : 'w-2 bg-white/25'
+                      }`}
+                    />
+                  </button>
                 );
               })}
             </div>
@@ -251,7 +255,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ movies }) => {
                 type="button"
                 onClick={() => goToSlide(currentIdx - 1)}
                 aria-label="Slide trước"
-                className="h-8 w-8 rounded-lg border border-white/15 bg-white/[0.05] text-white flex items-center justify-center cursor-pointer"
+                className="h-9 w-9 rounded-lg border border-white/15 bg-white/[0.05] text-white flex items-center justify-center cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -259,7 +263,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ movies }) => {
                 type="button"
                 onClick={() => goToSlide(currentIdx + 1)}
                 aria-label="Slide tiếp theo"
-                className="h-8 w-8 rounded-lg border border-white/15 bg-white/[0.05] text-white flex items-center justify-center cursor-pointer"
+                className="h-9 w-9 rounded-lg border border-white/15 bg-white/[0.05] text-white flex items-center justify-center cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -385,12 +389,12 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ movies }) => {
                       <p className="text-[13px] text-[#FF7A63] font-semibold">
                         Kiểm duyệt: {getCensorshipText(m.ageRating)}
                       </p>
-                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10 text-xs">
                         <span className="text-white/75 font-medium">
                           Bạn đã xem bộ phim này? Đánh giá ngay:
                         </span>
                         <div
-                          className="inline-flex items-center gap-1.5"
+                          className="inline-flex items-center gap-0.5"
                           role="group"
                           aria-label="Đánh giá sao bộ phim"
                         >
@@ -401,7 +405,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ movies }) => {
                               tabIndex={active ? 0 : -1}
                               onClick={() => setUserStars(star)}
                               aria-label={`Đánh giá ${star} sao`}
-                              className="p-0.5 transition-transform hover:scale-125 cursor-pointer"
+                              className="w-8 h-8 flex items-center justify-center transition-transform hover:scale-110 cursor-pointer"
                             >
                               <Star
                                 className={`w-4 h-4 ${
@@ -503,7 +507,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ movies }) => {
         <div className="relative z-30 mx-auto w-full max-w-[1440px] px-8 xl:px-14 pb-6 pt-2">
           <div className="flex items-center justify-between gap-4 p-3 rounded-2xl bg-[#0E131D]/85 border border-white/10 backdrop-blur-2xl shadow-float">
             <div
-              className="flex items-center gap-2.5 overflow-x-auto no-scrollbar"
+              className="flex items-center gap-2.5 overflow-x-auto no-scrollbar min-w-0 flex-1"
               role="tablist"
               aria-label="Chọn phim nổi bật"
             >

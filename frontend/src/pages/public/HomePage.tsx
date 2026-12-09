@@ -142,7 +142,8 @@ export const HomePage: React.FC = () => {
     if (selectedMovieId) params.set('movieId', selectedMovieId);
     if (selectedTheaterId) params.set('theaterId', selectedTheaterId);
     if (selectedDate) params.set('date', selectedDate);
-    navigate(`/showtimes?${params.toString()}`);
+    const qs = params.toString();
+    navigate(qs ? `/showtimes?${qs}` : '/showtimes');
   };
 
   const availableGenres = useMemo(() => {
@@ -187,7 +188,7 @@ export const HomePage: React.FC = () => {
 
           <form
             onSubmit={handleQuickBook}
-            className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3.5 items-end"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3.5 items-end"
           >
 
             <div>
@@ -299,7 +300,7 @@ export const HomePage: React.FC = () => {
             {/* Submit Button (Full-width on mobile) */}
             <button
               type="submit"
-              className="col-span-2 lg:col-span-1 btn-ncc-primary h-11 sm:h-[42px] px-6 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+              className="col-span-1 sm:col-span-2 lg:col-span-1 btn-ncc-primary h-11 sm:h-[42px] px-6 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
             >
               <Ticket className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{selectedShowtimeId ? 'Chọn ghế ngay' : 'Xem lịch chiếu'}</span>
@@ -327,7 +328,11 @@ export const HomePage: React.FC = () => {
               </div>
 
               <Link
-                to="/showtimes"
+                to={
+                  catalogMode === 'COMING_SOON'
+                    ? '/movies?status=COMING_SOON'
+                    : '/movies?status=NOW_SHOWING'
+                }
                 className="sm:hidden inline-flex items-center gap-1 text-xs font-semibold text-[#FF7A63]"
               >
                 <span>Tất cả</span>
@@ -360,7 +365,11 @@ export const HomePage: React.FC = () => {
               </div>
 
               <Link
-                to="/showtimes"
+                to={
+                  catalogMode === 'COMING_SOON'
+                    ? '/movies?status=COMING_SOON'
+                    : '/movies?status=NOW_SHOWING'
+                }
                 className="hidden sm:inline-flex group items-center gap-2 text-sm font-semibold text-white/85 hover:text-[#FF575F] transition-colors whitespace-nowrap"
               >
                 <span>Xem tất cả</span>
@@ -375,7 +384,7 @@ export const HomePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedGenre('ALL')}
-                className={`shrink-0 h-8 px-3.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${selectedGenre === 'ALL'
+                className={`shrink-0 h-9 px-3.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${selectedGenre === 'ALL'
                   ? 'btn-ncc-primary'
                   : 'btn-ncc-outline text-white/80'
                   }`}
@@ -387,7 +396,7 @@ export const HomePage: React.FC = () => {
                   key={slug}
                   type="button"
                   onClick={() => setSelectedGenre(slug)}
-                  className={`shrink-0 h-8 px-3.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${selectedGenre === slug
+                  className={`shrink-0 h-9 px-3.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${selectedGenre === slug
                     ? 'btn-ncc-primary'
                     : 'btn-ncc-outline text-white/80'
                     }`}
@@ -482,11 +491,11 @@ export const HomePage: React.FC = () => {
           </p>
         </div>
 
-        <div className="reveal-on-scroll flex overflow-x-auto snap-x snap-mandatory gap-3.5 -mx-4 px-4 pb-2 no-scrollbar md:grid md:grid-cols-3 md:gap-6 md:mx-0 md:px-0 md:pb-0">
+        <div className="reveal-on-scroll flex overflow-x-auto snap-x snap-mandatory gap-3.5 -mx-4 px-4 pb-2 no-scrollbar lg:grid lg:grid-cols-3 lg:gap-6 lg:mx-0 lg:px-0 lg:pb-0">
           {COMBO_DEALS.map((combo) => (
             <div
               key={combo.id}
-              className={`holo-card rounded-2xl sm:rounded-3xl p-5 sm:p-6 border ${combo.borderAccent} flex flex-col justify-between gap-5 w-[82vw] max-w-[310px] shrink-0 snap-start md:w-auto md:max-w-none`}
+              className={`holo-card rounded-2xl sm:rounded-3xl p-5 sm:p-6 border ${combo.borderAccent} flex flex-col justify-between gap-5 w-[82vw] max-w-[310px] sm:w-[300px] shrink-0 snap-start lg:w-auto lg:max-w-none`}
             >
               <div
                 aria-hidden="true"
@@ -494,7 +503,7 @@ export const HomePage: React.FC = () => {
               />
 
               <div className="relative z-10 space-y-3.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-[10px] sm:text-[11px] font-extrabold text-amber-300 uppercase">
                     <Gift className="w-3 h-3" aria-hidden="true" />
                     {combo.badge}
@@ -519,7 +528,7 @@ export const HomePage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="relative z-10 pt-3.5 border-t border-white/10 flex items-center justify-between gap-3">
+              <div className="relative z-10 pt-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-[11px] text-white/45 line-through font-mono block">
                     Giá lẻ: {combo.oldPrice}
@@ -616,7 +625,7 @@ export const HomePage: React.FC = () => {
                     key={t.id}
                     type="button"
                     onClick={() => setActiveTheaterIdx(idx)}
-                    className={`shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${activeTheaterIdx === idx
+                    className={`shrink-0 min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${activeTheaterIdx === idx
                       ? 'btn-ncc-primary'
                       : 'bg-white/[0.06] text-white/75 hover:text-white border border-white/10'
                       }`}

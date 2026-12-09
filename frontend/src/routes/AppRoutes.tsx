@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 
 import { PublicLayout } from '../components/layout/PublicLayout';
@@ -9,6 +9,8 @@ import { HomePage } from '../pages/public/HomePage';
 import { MoviesPage } from '../pages/public/MoviesPage';
 import { MovieDetailPage } from '../pages/public/MovieDetailPage';
 import { ShowtimesPage } from '../pages/public/ShowtimesPage';
+import { TheatersPage } from '../pages/public/TheatersPage';
+import { NotFoundPage } from '../pages/public/NotFoundPage';
 
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
@@ -96,6 +98,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/movies" element={<MoviesPage />} />
           <Route path="/movies/:id" element={<MovieDetailPage />} />
           <Route path="/showtimes" element={<ShowtimesPage />} />
+          <Route path="/theaters" element={<TheatersPage />} />
 
           {/* Auth & 2FA */}
           <Route path="/auth/login" element={<LoginPage />} />
@@ -111,6 +114,9 @@ export const AppRoutes: React.FC = () => {
             <Route path="/booking/my-tickets" element={<MyTicketsPage />} />
             <Route path="/account/loyalty" element={<LoyaltyPage />} />
           </Route>
+
+          {/* Fallback inside PublicLayout */}
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
 
         {/* 2. Enterprise Cinema Operations CMS Console */}
@@ -137,9 +143,6 @@ export const AppRoutes: React.FC = () => {
             </Route>
           </Route>
         </Route>
-
-        {/* Fallback */}
-        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
   );

@@ -130,13 +130,13 @@ export const AdminUsersPage: React.FC = () => {
 
       {/* Filter & Search */}
       <div className="cinema-card rounded-3xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-white/[0.04] border border-white/10 w-fit overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-white/[0.04] border border-white/10 max-w-full w-full sm:w-fit overflow-x-auto no-scrollbar">
           {(['ALL', 'ADMIN', 'THEATER_MANAGER', 'STAFF', 'CUSTOMER'] as const).map((r) => (
             <button
               key={r}
               type="button"
               onClick={() => setRoleFilter(r)}
-              className={`shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+              className={`shrink-0 px-3.5 py-2 min-h-[36px] rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                 roleFilter === r
                   ? 'btn-ncc-primary text-white'
                   : 'text-slate-300 hover:text-white'
@@ -168,7 +168,7 @@ export const AdminUsersPage: React.FC = () => {
       ) : (
         <div className="cinema-card rounded-3xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-300">
+            <table className="w-full min-w-[780px] text-left text-xs text-slate-300">
               <thead className="bg-[#0B0D13] text-slate-400 uppercase text-[11px] font-bold border-b border-white/[0.08]">
                 <tr>
                   <th className="py-3.5 px-5">Tên đăng nhập</th>
@@ -243,7 +243,7 @@ export const AdminUsersPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => openAssignModal(u)}
-                          className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25 border border-indigo-400/30 inline-flex items-center gap-1 cursor-pointer"
+                          className="px-2.5 py-1.5 min-h-[36px] rounded-xl text-xs font-bold bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25 border border-indigo-400/30 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                         >
                           <UserCog className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Phân quyền</span>
@@ -251,7 +251,7 @@ export const AdminUsersPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleToggleStatus(u)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+                          className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                             u.status === 'ACTIVE'
                               ? 'bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 border border-rose-400/30'
                               : 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 border border-emerald-400/30'
@@ -286,16 +286,16 @@ export const AdminUsersPage: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-scale-in action-panel rounded-[28px] w-full max-w-md p-6 space-y-4"
+            className="animate-scale-in action-panel rounded-[24px] sm:rounded-[28px] w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="font-display font-extrabold text-lg text-slate-50">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+              <h2 className="font-display font-extrabold text-base sm:text-lg text-slate-50 min-w-0">
                 Phân Quyền & Gán Cụm Rạp — {assignTarget.username}
               </h2>
               <button
                 type="button"
                 onClick={() => setAssignTarget(null)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>

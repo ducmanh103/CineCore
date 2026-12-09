@@ -1,7 +1,8 @@
 import React from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
+import { isStaffRole } from '../utils/navigation';
 
 interface RoleRouteProps {
   allowedRoles: string[];
@@ -9,6 +10,7 @@ interface RoleRouteProps {
 
 export const RoleRoute: React.FC<RoleRouteProps> = ({ allowedRoles }) => {
   const { user, isAuthenticated, isLoading } = useAuthStore();
+  const location = useLocation();
 
   if (isLoading) {
     return (
@@ -20,11 +22,12 @@ export const RoleRoute: React.FC<RoleRouteProps> = ({ allowedRoles }) => {
   }
 
   if (!isAuthenticated || !user) {
-    return <Navigate to="/auth/login" replace />;
+    const redirect = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/auth/login?redirect=${redirect}`} replace />;
   }
 
   if (!allowedRoles.includes(user.role)) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={isStaffRole(user.role) ? '/admin' : '/'} replace />;
   }
 
   return <Outlet />;

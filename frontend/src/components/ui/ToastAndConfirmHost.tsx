@@ -84,7 +84,7 @@ export const ToastAndConfirmHost: React.FC = () => {
                 type="button"
                 onClick={() => dismissToast(item.id)}
                 aria-label="Đóng thông báo"
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                className="w-9 h-9 -mr-1.5 -mt-1.5 flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -105,7 +105,7 @@ export const ToastAndConfirmHost: React.FC = () => {
             aria-labelledby="confirm-dialog-title"
             aria-describedby="confirm-dialog-desc"
             onClick={(e) => e.stopPropagation()}
-            className="animate-scale-in w-full max-w-md rounded-3xl action-panel p-6 sm:p-7 space-y-5"
+            className="animate-scale-in w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl action-panel p-5 sm:p-7 space-y-5"
           >
             <div className="flex items-start gap-4">
               <div
@@ -135,11 +135,11 @@ export const ToastAndConfirmHost: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-white/10">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 pt-3 border-t border-white/10">
               <button
                 type="button"
                 onClick={() => resolveConfirm(false)}
-                className="px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 text-xs font-bold transition-colors cursor-pointer"
+                className="w-full sm:w-auto min-h-[40px] px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 text-xs font-bold transition-colors cursor-pointer"
               >
                 {confirmDialog.cancelText}
               </button>
@@ -147,7 +147,7 @@ export const ToastAndConfirmHost: React.FC = () => {
                 type="button"
                 autoFocus
                 onClick={() => resolveConfirm(true)}
-                className={`px-5 py-2.5 rounded-xl text-white text-xs font-bold shadow-sm transition-all cursor-pointer ${
+                className={`w-full sm:w-auto min-h-[40px] px-5 py-2.5 rounded-xl text-white text-xs font-bold shadow-sm transition-all cursor-pointer ${
                   confirmDialog.variant === 'danger'
                     ? 'bg-rose-600 hover:bg-rose-700 shadow-luminous'
                     : confirmDialog.variant === 'warning'

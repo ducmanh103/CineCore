@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
 import { api } from '../../api/axios';
 import { useAuthStore } from '../../store/authStore';
 import { toast } from '../../store/uiStore';
+import { getPostAuthDestination, isSafeInternalRedirect } from '../../utils/navigation';
 import {
   Clapperboard,
   User,
@@ -25,8 +26,18 @@ export const RegisterPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { setUser } = useAuthStore();
+  const { user, isAuthenticated, isLoading: authLoading, setUser } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const redirectTo = searchParams.get('redirect') || '';
+  const justSubmittedRef = useRef(false);
+
+  useEffect(() => {
+    if (!authLoading && isAuthenticated && !justSubmittedRef.current) {
+      navigate(getPostAuthDestination(user?.role, redirectTo), { replace: true });
+    }
+  }, [authLoading, isAuthenticated, user?.role, redirectTo, navigate]);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,16 +46,27 @@ export const RegisterPage: React.FC = () => {
 
     try {
       const res = await api.post<any, any>('/auth/register', formData);
+      justSubmittedRef.current = true;
       if (res?.user) {
         setUser(res.user);
         toast.success(
           'Đăng ký tài khoản thành công!',
           `Chào mừng ${res.user.fullName || res.user.username} đến với rạp chiếu phim CineCore.`,
         );
-        navigate('/');
+        const canGoBackToRedirect = Boolean(
+          (location.state as { canGoBackToRedirect?: boolean } | null)?.canGoBackToRedirect,
+        );
+        if (canGoBackToRedirect && isSafeInternalRedirect(redirectTo)) {
+          navigate(-1);
+        } else {
+          navigate(getPostAuthDestination(res.user.role, redirectTo), { replace: true });
+        }
       } else {
         toast.success('Đăng ký thành công!', 'Vui lòng đăng nhập để bắt đầu đặt vé.');
-        navigate('/auth/login');
+        navigate(
+          redirectTo ? `/auth/login?redirect=${encodeURIComponent(redirectTo)}` : '/auth/login',
+          { replace: true, state: location.state },
+        );
       }
     } catch (err: any) {
       setError(err.message || 'Đăng ký chưa thành công. Vui lòng kiểm tra lại thông tin.');
@@ -54,8 +76,8 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[82vh] flex items-center justify-center px-4 py-10">
-      <div className="w-full max-w-xl p-7 sm:p-10 rounded-[28px] action-panel space-y-6">
+    <div className="min-h-[82vh] flex items-center justify-center px-4 py-6 sm:py-10">
+      <div className="w-full max-w-xl p-5 sm:p-10 rounded-[24px] sm:rounded-[28px] action-panel space-y-6">
         <div className="text-center space-y-2">
           <div className="inline-flex w-12 h-12 rounded-2xl btn-ncc-primary items-center justify-center mb-1">
             <Clapperboard className="w-6 h-6 text-white stroke-[2.2]" aria-hidden="true" />
@@ -197,13 +219,13 @@ export const RegisterPage: React.FC = () => {
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                 placeholder="Tối thiểu 6 ký tự"
-                className="w-full pl-10 pr-10 py-2.5 rounded-xl cinema-input text-sm"
+                className="w-full pl-10 pr-11 py-2.5 rounded-xl cinema-input text-sm"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((s) => !s)}
                 aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#8B9BB4] hover:text-white cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-lg text-[#8B9BB4] hover:text-white cursor-pointer"
               >
                 {showPassword ? (
                   <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -225,7 +247,12 @@ export const RegisterPage: React.FC = () => {
 
         <div className="pt-4 border-t border-white/10 text-center text-xs sm:text-sm text-[#8B9BB4]">
           Bạn đã có tài khoản?{' '}
-          <Link to="/auth/login" className="text-[#FF575F] font-semibold hover:underline">
+          <Link
+            to={redirectTo ? `/auth/login?redirect=${encodeURIComponent(redirectTo)}` : '/auth/login'}
+            replace
+            state={location.state}
+            className="text-[#FF575F] font-semibold hover:underline"
+          >
             Đăng nhập ngay
           </Link>
         </div>

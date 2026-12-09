@@ -12,33 +12,44 @@ type SortOption = 'DEFAULT' | 'DURATION_DESC' | 'TITLE_ASC';
 
 export const MoviesPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialSearch = searchParams.get('search') || '';
-  const initialStatus = (searchParams.get('status') as StatusFilter) || 'ALL';
+  const urlSearch = searchParams.get('search') || '';
+  const initialStatus = searchParams.get('status');
+  const initialGenre = searchParams.get('genre') || 'ALL';
+  const initialSort = searchParams.get('sort');
 
   const [movies, setMovies] = useState<Movie[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchInput, setSearchInput] = useState(initialSearch);
+  const [searchInput, setSearchInput] = useState(urlSearch);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(
     initialStatus === 'NOW_SHOWING' || initialStatus === 'COMING_SOON'
       ? initialStatus
       : 'ALL',
   );
-  const [genreFilter, setGenreFilter] = useState<string>('ALL');
-  const [sortBy, setSortBy] = useState<SortOption>('DEFAULT');
+  const [genreFilter, setGenreFilter] = useState<string>(initialGenre);
+  const [sortBy, setSortBy] = useState<SortOption>(
+    initialSort === 'DURATION_DESC' || initialSort === 'TITLE_ASC'
+      ? initialSort
+      : 'DEFAULT',
+  );
 
   useEffect(() => {
     const q = searchParams.get('search') || '';
-    const st = searchParams.get('status') as StatusFilter;
+    const st = searchParams.get('status');
+    const gr = searchParams.get('genre') || 'ALL';
+    const sr = searchParams.get('sort');
     setSearchInput(q);
-    if (st === 'NOW_SHOWING' || st === 'COMING_SOON') {
-      setStatusFilter(st);
-    }
+    setStatusFilter(
+      st === 'NOW_SHOWING' || st === 'COMING_SOON' ? st : 'ALL',
+    );
+    setGenreFilter(gr);
+    setSortBy(
+      sr === 'DURATION_DESC' || sr === 'TITLE_ASC' ? sr : 'DEFAULT',
+    );
   }, [searchParams]);
 
   useEffect(() => {
     setLoading(true);
     const query = new URLSearchParams();
-    const urlSearch = searchParams.get('search') || '';
     if (urlSearch) query.append('search', urlSearch);
 
     api
@@ -75,17 +86,38 @@ export const MoviesPage: React.FC = () => {
         }
       })
       .finally(() => setLoading(false));
-  }, [searchParams]);
+  }, [urlSearch]);
+
+  const updateFilterParams = (updates: Record<string, string | null>) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(updates).forEach(([key, val]) => {
+      if (!val || val === 'ALL' || val === 'DEFAULT') {
+        next.delete(key);
+      } else {
+        next.set(key, val);
+      }
+    });
+    setSearchParams(next, { replace: true });
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const next = new URLSearchParams(searchParams);
-    if (searchInput.trim()) {
-      next.set('search', searchInput.trim());
-    } else {
-      next.delete('search');
-    }
-    setSearchParams(next);
+    updateFilterParams({ search: searchInput.trim() || null });
+  };
+
+  const handleStatusChange = (st: StatusFilter) => {
+    setStatusFilter(st);
+    updateFilterParams({ status: st });
+  };
+
+  const handleGenreChange = (genre: string) => {
+    setGenreFilter(genre);
+    updateFilterParams({ genre });
+  };
+
+  const handleSortChange = (sort: SortOption) => {
+    setSortBy(sort);
+    updateFilterParams({ sort });
   };
 
   const clearAllFilters = () => {
@@ -93,7 +125,7 @@ export const MoviesPage: React.FC = () => {
     setStatusFilter('ALL');
     setGenreFilter('ALL');
     setSortBy('DEFAULT');
-    setSearchParams({});
+    setSearchParams({}, { replace: true });
   };
 
   const genres = useMemo(() => {
@@ -197,7 +229,7 @@ export const MoviesPage: React.FC = () => {
               <button
                 key={st.id}
                 type="button"
-                onClick={() => setStatusFilter(st.id)}
+                onClick={() => handleStatusChange(st.id)}
                 className={`h-9 px-4 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer ${statusFilter === st.id ? 'btn-ncc-primary' : 'btn-ncc-outline'
                   }`}
               >
@@ -210,7 +242,7 @@ export const MoviesPage: React.FC = () => {
             <SlidersHorizontal className="w-4 h-4 text-[#8B9BB4]" aria-hidden="true" />
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              onChange={(e) => handleSortChange(e.target.value as SortOption)}
               aria-label="Sắp xếp phim"
               className="h-9 px-3 rounded-xl cinema-input text-xs font-semibold text-white cursor-pointer"
             >
@@ -236,8 +268,8 @@ export const MoviesPage: React.FC = () => {
           <div className="relative z-10 flex items-center gap-2 overflow-x-auto no-scrollbar pt-3 border-t border-white/10">
             <button
               type="button"
-              onClick={() => setGenreFilter('ALL')}
-              className={`shrink-0 h-8 px-3.5 rounded-full text-xs font-semibold cursor-pointer ${genreFilter === 'ALL' ? 'btn-ncc-primary' : 'btn-ncc-outline'
+              onClick={() => handleGenreChange('ALL')}
+              className={`shrink-0 h-9 px-3.5 rounded-full text-xs font-semibold cursor-pointer ${genreFilter === 'ALL' ? 'btn-ncc-primary' : 'btn-ncc-outline'
                 }`}
             >
               Mọi thể loại
@@ -246,8 +278,8 @@ export const MoviesPage: React.FC = () => {
               <button
                 key={slug}
                 type="button"
-                onClick={() => setGenreFilter(slug)}
-                className={`shrink-0 h-8 px-3.5 rounded-full text-xs font-semibold cursor-pointer ${genreFilter === slug ? 'btn-ncc-primary' : 'btn-ncc-outline'
+                onClick={() => handleGenreChange(slug)}
+                className={`shrink-0 h-9 px-3.5 rounded-full text-xs font-semibold cursor-pointer ${genreFilter === slug ? 'btn-ncc-primary' : 'btn-ncc-outline'
                   }`}
               >
                 {name}
@@ -259,7 +291,7 @@ export const MoviesPage: React.FC = () => {
 
       {/* Movie Grid (5 cols on 2XL / 4 cols on XL like NCC) */}
       {loading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-5 lg:gap-6">
           {Array.from({ length: 10 }).map((_, i) => (
             <MovieCardSkeleton key={i} />
           ))}

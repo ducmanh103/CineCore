@@ -407,7 +407,7 @@ export const AdminTheatersPage: React.FC = () => {
                         type="button"
                         onClick={() => openEditTheater(th)}
                         title="Sửa thông tin rạp"
-                        className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer"
+                        className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
@@ -416,7 +416,7 @@ export const AdminTheatersPage: React.FC = () => {
                           type="button"
                           onClick={() => handleDeleteTheater(th)}
                           title="Xóa / tạm ngưng rạp"
-                          className="p-1.5 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 cursor-pointer"
+                          className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -528,16 +528,16 @@ export const AdminTheatersPage: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-scale-in action-panel rounded-[28px] w-full max-w-md p-6 space-y-4"
+            className="animate-scale-in action-panel rounded-[24px] sm:rounded-[28px] w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
               <h2 className="font-display font-extrabold text-lg text-slate-50">
                 {editingTheater ? 'Cập Nhật Cụm Rạp' : 'Thêm Cụm Rạp Mới'}
               </h2>
               <button
                 type="button"
                 onClick={() => setShowTheaterModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -563,7 +563,7 @@ export const AdminTheatersPage: React.FC = () => {
                   className="w-full px-3.5 py-2.5 rounded-xl cinema-input"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-200 mb-1">Thành phố</label>
                   <input
@@ -582,7 +582,7 @@ export const AdminTheatersPage: React.FC = () => {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-200 mb-1">Giờ mở cửa</label>
                   <input
@@ -637,16 +637,16 @@ export const AdminTheatersPage: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-scale-in action-panel rounded-[28px] w-full max-w-md p-6 space-y-4"
+            className="animate-scale-in action-panel rounded-[24px] sm:rounded-[28px] w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
               <h2 className="font-display font-extrabold text-lg text-slate-50">
                 Thêm Phòng Chiếu — {selectedTheater.name}
               </h2>
               <button
                 type="button"
                 onClick={() => setShowRoomModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -662,7 +662,7 @@ export const AdminTheatersPage: React.FC = () => {
                   className="w-full px-3.5 py-2.5 rounded-xl cinema-input"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-200 mb-1">Định dạng màn hình</label>
                   <select
@@ -691,7 +691,7 @@ export const AdminTheatersPage: React.FC = () => {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-200 mb-1">Số hàng ghế (1–20)</label>
                   <input
@@ -758,13 +758,13 @@ export const AdminTheatersPage: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-scale-in action-panel rounded-[28px] w-full max-w-4xl max-h-[92vh] overflow-y-auto p-6 space-y-5"
+            className="animate-scale-in action-panel rounded-[24px] sm:rounded-[28px] w-full max-w-4xl max-h-[92dvh] overflow-y-auto p-4 sm:p-6 space-y-5"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
-              <div>
-                <h2 className="font-display font-extrabold text-lg text-slate-50 flex items-center gap-2">
-                  <Wrench className="w-5 h-5 text-rose-400" />
-                  <span>Thiết Kế Sơ Đồ Ghế — {designerRoom.name}</span>
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+              <div className="min-w-0">
+                <h2 className="font-display font-extrabold text-base sm:text-lg text-slate-50 flex items-center gap-2">
+                  <Wrench className="w-5 h-5 text-rose-400 shrink-0" />
+                  <span className="truncate">Thiết Kế Sơ Đồ Ghế — {designerRoom.name}</span>
                 </h2>
                 <p className="text-[11px] text-slate-400 mt-0.5">
                   Chọn công cụ bên dưới rồi nhấp vào từng ô ghế để cập nhật loại ghế, bảo trì hoặc lối đi
@@ -773,7 +773,7 @@ export const AdminTheatersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setDesignerRoom(null)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -817,7 +817,11 @@ export const AdminTheatersPage: React.FC = () => {
                   <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400">Lối đi ẩn: <strong>{designerStats.disabled}</strong></span>
                 </div>
 
-                <div className="bg-[#080B13] border border-white/10 rounded-2xl p-5 overflow-x-auto">
+                <p className="sm:hidden text-[11px] text-slate-400 text-center">
+                  Kéo ngang bên dưới để xem và chỉnh sửa toàn bộ sơ đồ ghế →
+                </p>
+
+                <div className="bg-[#080B13] border border-white/10 rounded-2xl p-3 sm:p-5 overflow-x-auto">
                   <div className="w-3/4 mx-auto mb-6 text-center">
                     <div className="h-2 rounded-full bg-gradient-to-r from-transparent via-indigo-400/70 to-transparent" />
                     <span className="text-[10px] tracking-[0.3em] uppercase text-slate-500 font-bold">
@@ -828,7 +832,7 @@ export const AdminTheatersPage: React.FC = () => {
                   <div className="space-y-2 min-w-max mx-auto flex flex-col items-center">
                     {groupedDesignerRows.map(({ row, seats }) => (
                       <div key={row} className="flex items-center gap-1.5">
-                        <span className="w-6 text-center font-mono text-xs font-bold text-slate-400">
+                        <span className="w-6 shrink-0 sticky left-0 z-10 bg-[#080B13]/95 py-1 rounded text-center font-mono text-xs font-bold text-slate-400">
                           {row}
                         </span>
                         {seats.map((seat) => {
@@ -853,14 +857,14 @@ export const AdminTheatersPage: React.FC = () => {
                                 type="button"
                                 onClick={() => applyToolToSeat(seat)}
                                 title={`Ghế ${seat.seatRow}${seat.seatNumber} (${seat.seatType} - ${seat.status})${isLocked ? ' [Đã có vé]' : ''}`}
-                                className={`w-8 h-8 rounded-lg border text-[10px] font-mono font-bold transition-transform hover:scale-105 cursor-pointer ${cellCls} ${
+                                className={`w-9 h-9 sm:w-8 sm:h-8 shrink-0 rounded-lg border text-[10px] font-mono font-bold transition-transform hover:scale-105 cursor-pointer ${cellCls} ${
                                   isLocked ? 'ring-1 ring-emerald-400/50' : ''
                                 }`}
                               >
                                 {seat.status === 'DISABLED' ? '—' : `${seat.seatRow}${seat.seatNumber}`}
                               </button>
                               {seat.isAisleAfter && (
-                                <div className="w-4 h-8 flex items-center justify-center">
+                                <div className="w-4 h-8 shrink-0 flex items-center justify-center">
                                   <div className="w-0.5 h-5 bg-indigo-500/40 rounded-full" />
                                 </div>
                               )}

@@ -87,16 +87,16 @@ export const SeatMatrix: React.FC<SeatMatrixProps> = ({
 
   const sizeClass = compact
     ? 'w-7 h-7 sm:w-8 sm:h-8 text-[10px]'
-    : 'w-8 h-8 sm:w-10 sm:h-9 text-[11px]';
+    : 'w-9 h-9 sm:w-10 sm:h-9 text-[11px]';
 
   return (
-    <div className="flex flex-col items-center w-full space-y-6">
+    <div className="flex flex-col items-center w-full space-y-5 sm:space-y-6">
       {/* Quick Helper Bar */}
       <div className="flex flex-wrap items-center justify-center gap-2.5">
         <button
           type="button"
           onClick={handlePickSweetSpotPair}
-          className="btn-ncc-outline h-8 px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          className="btn-ncc-outline h-9 px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
         >
           <span>Gợi ý 2 ghế trung tâm</span>
         </button>
@@ -105,7 +105,7 @@ export const SeatMatrix: React.FC<SeatMatrixProps> = ({
           type="button"
           onClick={() => setCompact((c) => !c)}
           aria-label={compact ? 'Phóng to sơ đồ ghế' : 'Thu nhỏ sơ đồ ghế'}
-          className="btn-ncc-outline h-8 px-3 rounded-full text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+          className="btn-ncc-outline h-9 px-3 rounded-full text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
         >
           {compact ? (
             <>
@@ -122,6 +122,9 @@ export const SeatMatrix: React.FC<SeatMatrixProps> = ({
       </div>
 
       {/* Auditorium Seat Matrix */}
+      <p className="sm:hidden text-[11px] text-[#8B9BB4] text-center">
+        Vuốt ngang để xem toàn bộ sơ đồ ghế
+      </p>
       <div className="w-full overflow-x-auto pb-2">
         <div className="min-w-fit mx-auto flex flex-col items-center gap-2 py-2 px-2">
           {sortedRows.map((rowName) => {
@@ -138,7 +141,7 @@ export const SeatMatrix: React.FC<SeatMatrixProps> = ({
               <div key={rowName} className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className="w-5 text-center font-mono font-bold text-xs text-[#8B9BB4]"
+                  className="w-5 shrink-0 sticky left-0 z-10 bg-[#141923]/95 py-1 rounded text-center font-mono font-bold text-xs text-[#8B9BB4]"
                 >
                   {rowName}
                 </span>
@@ -218,7 +221,7 @@ export const SeatMatrix: React.FC<SeatMatrixProps> = ({
                           aria-label={`Ghế ${coord}, ${tierDesc}, ${statusDesc}`}
                           title={`Ghế ${coord} • ${tierDesc} (${statusDesc})`}
                           onClick={() => toggleSeat(seat)}
-                          className={`rounded-md flex items-center justify-center font-mono transition-all duration-150 select-none ${sizeClass} ${seatClass}`}
+                          className={`rounded-md flex items-center justify-center font-mono transition-all duration-150 select-none shrink-0 ${sizeClass} ${seatClass}`}
                         >
                           {isMaintenance ? (
                             <Wrench className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
@@ -242,7 +245,7 @@ export const SeatMatrix: React.FC<SeatMatrixProps> = ({
 
                 <span
                   aria-hidden="true"
-                  className="w-5 text-center font-mono font-bold text-xs text-[#8B9BB4]"
+                  className="w-5 shrink-0 text-center font-mono font-bold text-xs text-[#8B9BB4]"
                 >
                   {rowName}
                 </span>

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { api } from '../../api/axios';
 import { useAuthStore } from '../../store/authStore';
 import { toast } from '../../store/uiStore';
+import { getPostAuthDestination, isSafeInternalRedirect } from '../../utils/navigation';
 import { ShieldCheck, AlertCircle, ArrowLeft } from 'lucide-react';
 
 export const VerifyMfaPage: React.FC = () => {
@@ -13,8 +14,23 @@ export const VerifyMfaPage: React.FC = () => {
   const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { setUser } = useAuthStore();
+  const { user, isAuthenticated, isLoading: authLoading, setUser } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
+  const justSubmittedRef = useRef(false);
+
+  useEffect(() => {
+    if (!authLoading && isAuthenticated && !justSubmittedRef.current) {
+      navigate(getPostAuthDestination(user?.role, redirectTo), { replace: true });
+      return;
+    }
+    if (!authLoading && !isAuthenticated && !challengeId) {
+      navigate(
+        redirectTo ? `/auth/login?redirect=${encodeURIComponent(redirectTo)}` : '/auth/login',
+        { replace: true, state: location.state },
+      );
+    }
+  }, [authLoading, isAuthenticated, user?.role, challengeId, redirectTo, navigate, location.state]);
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,15 +43,17 @@ export const VerifyMfaPage: React.FC = () => {
         otp: otp.trim(),
       });
 
+      justSubmittedRef.current = true;
       setUser(res.user);
       toast.success('Xác thực thành công', 'Chào mừng bạn quay trở lại hệ thống.');
 
-      if (redirectTo && redirectTo.startsWith('/')) {
-        navigate(redirectTo);
-      } else if (res.user.role === 'ADMIN' || res.user.role === 'STAFF') {
-        navigate('/admin');
+      const canGoBackToRedirect = Boolean(
+        (location.state as { canGoBackToRedirect?: boolean } | null)?.canGoBackToRedirect,
+      );
+      if (canGoBackToRedirect && isSafeInternalRedirect(redirectTo)) {
+        navigate(-1);
       } else {
-        navigate('/');
+        navigate(getPostAuthDestination(res.user.role, redirectTo), { replace: true });
       }
     } catch (err: any) {
       setError(err.message || 'Mã xác nhận không hợp lệ hoặc đã hết hạn.');
@@ -102,7 +120,9 @@ export const VerifyMfaPage: React.FC = () => {
 
         <div className="text-center">
           <Link
-            to="/auth/login"
+            to={redirectTo ? `/auth/login?redirect=${encodeURIComponent(redirectTo)}` : '/auth/login'}
+            replace
+            state={location.state}
             className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#8B9BB4] hover:text-white"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />

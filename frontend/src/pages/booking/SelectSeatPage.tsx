@@ -7,6 +7,7 @@ import { SeatMatrix } from '../../components/booking/SeatMatrix';
 import { useBookingStore } from '../../store/bookingStore';
 import { useAuthStore } from '../../store/authStore';
 import { toast } from '../../store/uiStore';
+import { goBackOrFallback } from '../../utils/navigation';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { validateOrphanSeats } from '../../utils/seatValidation';
 import {
@@ -104,7 +105,7 @@ export const SelectSeatPage: React.FC = () => {
         }
       } catch (err: any) {
         toast.error('Không thể tải phòng chiếu', err.message || 'Vui lòng thử lại sau.');
-        if (!isSilentRefresh) navigate(-1);
+        if (!isSilentRefresh) goBackOrFallback(navigate, '/showtimes');
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -246,7 +247,10 @@ export const SelectSeatPage: React.FC = () => {
         'Vui lòng đăng nhập tài khoản',
         'Quý khách cần đăng nhập tài khoản thành viên để tiếp tục đặt vé.',
       );
-      navigate(`/auth/login?redirect=${encodeURIComponent(`/booking/select-seat/${showtimeId}`)}`);
+      navigate(
+        `/auth/login?redirect=${encodeURIComponent(`/booking/select-seat/${showtimeId}`)}`,
+        { state: { canGoBackToRedirect: true } },
+      );
       return;
     }
 
@@ -294,7 +298,7 @@ export const SelectSeatPage: React.FC = () => {
         return;
       }
 
-      navigate('/booking/my-tickets');
+      navigate('/booking/my-tickets', { replace: true });
     } catch (err: any) {
       if (err?.status === 409) {
         toast.error(
@@ -338,7 +342,12 @@ export const SelectSeatPage: React.FC = () => {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={() =>
+              goBackOrFallback(
+                navigate,
+                showtime?.movie?.id ? `/movies/${showtime.movie.id}` : '/showtimes',
+              )
+            }
             className="btn-ncc-outline h-9 px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
@@ -411,7 +420,7 @@ export const SelectSeatPage: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={() => navigate('/showtimes')}
+            onClick={() => navigate('/showtimes', { replace: true })}
             className="btn-ncc-primary h-8 px-4 rounded-lg text-xs font-semibold shrink-0 cursor-pointer"
           >
             Chọn suất khác
@@ -491,8 +500,8 @@ export const SelectSeatPage: React.FC = () => {
 
       {/* Concessions (Popcorn & Drinks Combo Picker) */}
       {concessions.length > 0 && (
-        <div className="rounded-2xl border border-white/10 bg-[#141923] p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2">
+        <div className="rounded-2xl border border-white/10 bg-[#141923] p-4 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Popcorn className="w-5 h-5 text-amber-400" aria-hidden="true" />
               <h2 className="font-bold text-base text-white">Chọn Combo Bắp Nước tại rạp</h2>
@@ -539,7 +548,7 @@ export const SelectSeatPage: React.FC = () => {
                       disabled={qty <= 0}
                       onClick={() => adjustConcession(item, -1)}
                       aria-label={`Giảm ${item.name}`}
-                      className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-35 flex items-center justify-center text-white cursor-pointer"
+                      className="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-35 flex items-center justify-center text-white cursor-pointer"
                     >
                       <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -551,7 +560,7 @@ export const SelectSeatPage: React.FC = () => {
                       disabled={outOfStock || qty >= 10}
                       onClick={() => adjustConcession(item, 1)}
                       aria-label={`Thêm ${item.name}`}
-                      className="w-8 h-8 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-35 flex items-center justify-center text-slate-950 font-bold cursor-pointer"
+                      className="w-9 h-9 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-35 flex items-center justify-center text-slate-950 font-bold cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -684,11 +693,16 @@ export const SelectSeatPage: React.FC = () => {
             </span>
           </div>
 
-          <div className="flex items-center gap-3 justify-end">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto sm:justify-end">
             <button
               type="button"
-              onClick={() => navigate(-1)}
-              className="btn-ncc-outline h-11 px-7 rounded-full text-sm font-medium cursor-pointer"
+              onClick={() =>
+                goBackOrFallback(
+                  navigate,
+                  showtime?.movie?.id ? `/movies/${showtime.movie.id}` : '/showtimes',
+                )
+              }
+              className="btn-ncc-outline h-11 px-5 sm:px-7 rounded-full text-sm font-medium cursor-pointer w-full sm:w-auto"
             >
               Quay lại
             </button>
@@ -702,7 +716,7 @@ export const SelectSeatPage: React.FC = () => {
                 isShowtimeExpired ||
                 !seatValidation.valid
               }
-              className="btn-ncc-primary h-11 px-9 rounded-full text-sm font-semibold disabled:opacity-45 cursor-pointer"
+              className="btn-ncc-primary h-11 px-6 sm:px-9 rounded-full text-sm font-semibold disabled:opacity-45 cursor-pointer w-full sm:w-auto"
             >
               {isSubmitting ? 'Đang tạo đơn...' : 'Thanh toán VNPay'}
             </button>

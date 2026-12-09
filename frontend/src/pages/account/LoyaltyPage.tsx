@@ -63,7 +63,7 @@ export const LoyaltyPage: React.FC = () => {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
       {/* Membership Card */}
       <div
-        className={`rounded-3xl border border-white/15 bg-gradient-to-br ${tierStyle.gradient} p-6 sm:p-8 shadow-float space-y-6`}
+        className={`rounded-3xl border border-white/15 bg-gradient-to-br ${tierStyle.gradient} p-5 sm:p-8 shadow-float space-y-6`}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
@@ -81,7 +81,7 @@ export const LoyaltyPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-black/35 border border-white/15 text-right shrink-0">
+          <div className="p-4 rounded-2xl bg-black/35 border border-white/15 text-left sm:text-right shrink-0">
             <div className="text-xs text-[#8B9BB4]">Điểm khả dụng</div>
             <div className="font-mono text-3xl font-black text-amber-300">
               {profile.loyaltyPoints.toLocaleString('vi-VN')}
@@ -94,7 +94,7 @@ export const LoyaltyPage: React.FC = () => {
 
         {/* Tier Progress */}
         <div className="space-y-2 pt-2 border-t border-white/10">
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-slate-300">
               Chi tiêu tích lũy trong năm:{' '}
               <strong className="font-mono text-white">
@@ -132,7 +132,7 @@ export const LoyaltyPage: React.FC = () => {
       </div>
 
       {/* Point Ledger */}
-      <div className="rounded-3xl border border-white/10 bg-[#141923] p-6 space-y-4">
+      <div className="rounded-3xl border border-white/10 bg-[#141923] p-4 sm:p-6 space-y-4">
         <div className="flex items-center gap-2">
           <History className="w-5 h-5 text-[#FF575F]" aria-hidden="true" />
           <h2 className="font-bold text-lg text-white">Sổ cái lịch sử điểm thưởng</h2>
@@ -144,7 +144,7 @@ export const LoyaltyPage: React.FC = () => {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[540px] text-left text-xs">
               <thead className="bg-white/[0.04] text-[#8B9BB4] uppercase text-[11px]">
                 <tr>
                   <th className="px-4 py-3">Thời gian</th>

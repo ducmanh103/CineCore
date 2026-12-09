@@ -225,7 +225,7 @@ export const AdminMoviesPage: React.FC = () => {
 
       {/* Filter & Search Bar */}
       <div className="cinema-card rounded-3xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 rounded-2xl bg-white/[0.04] border border-white/10 w-fit overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1 p-1 rounded-2xl bg-white/[0.04] border border-white/10 max-w-full w-full sm:w-fit overflow-x-auto no-scrollbar">
           {(
             [
               { id: 'ALL', label: `Tất cả (${movies.length})` },
@@ -271,7 +271,7 @@ export const AdminMoviesPage: React.FC = () => {
       ) : (
         <div className="cinema-card rounded-3xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-300">
+            <table className="w-full min-w-[680px] text-left text-xs text-slate-300">
               <thead className="bg-[#0B0F1A] text-slate-400 uppercase text-[11px] font-bold border-b border-white/[0.08]">
                 <tr>
                   <th className="py-3.5 px-5">Poster</th>
@@ -333,7 +333,7 @@ export const AdminMoviesPage: React.FC = () => {
                           onClick={() => openTrailer(m)}
                           title="Xem thử Trailer"
                           aria-label={`Xem thử trailer ${m.title}`}
-                          className="p-2 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-500/20 transition-colors cursor-pointer"
                         >
                           <Play className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -343,7 +343,7 @@ export const AdminMoviesPage: React.FC = () => {
                         onClick={() => handleOpenEdit(m)}
                         title="Chỉnh sửa phim"
                         aria-label={`Chỉnh sửa ${m.title}`}
-                        className="p-2 rounded-xl text-slate-400 hover:text-indigo-300 hover:bg-indigo-500/20 transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-400 hover:text-indigo-300 hover:bg-indigo-500/20 transition-colors cursor-pointer"
                       >
                         <Edit2 className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -352,7 +352,7 @@ export const AdminMoviesPage: React.FC = () => {
                         onClick={() => handleDelete(m)}
                         title="Xóa phim"
                         aria-label={`Xóa ${m.title}`}
-                        className="p-2 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-500/20 transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -376,10 +376,10 @@ export const AdminMoviesPage: React.FC = () => {
             aria-modal="true"
             aria-label={editingMovie ? 'Cập nhật phim chiếu rạp' : 'Thêm bộ phim mới'}
             onClick={(e) => e.stopPropagation()}
-            className="animate-scale-in action-panel rounded-[28px] w-full max-w-2xl p-6 sm:p-7 space-y-5 my-8 max-h-[90vh] overflow-y-auto"
+            className="animate-scale-in action-panel rounded-[24px] sm:rounded-[28px] w-full max-w-2xl p-5 sm:p-7 space-y-5 my-4 sm:my-8 max-h-[90dvh] overflow-y-auto"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-4">
-              <div>
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+              <div className="min-w-0">
                 <h2 className="font-display font-extrabold text-lg text-slate-50">
                   {editingMovie ? 'Cập Nhật Thông Tin Phim' : 'Thêm Bộ Phim Mới'}
                 </h2>
@@ -391,7 +391,7 @@ export const AdminMoviesPage: React.FC = () => {
                 type="button"
                 onClick={() => setShowModal(false)}
                 aria-label="Đóng hộp thoại"
-                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -421,7 +421,7 @@ export const AdminMoviesPage: React.FC = () => {
                           setFormData({ ...formData, posterUrl: e.target.value })
                         }
                         placeholder="/img/movies/... hoặc /uploads/..."
-                        className="flex-1 px-3 py-2 rounded-xl cinema-input font-mono text-[11px]"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl cinema-input font-mono text-[11px]"
                       />
                       <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold cursor-pointer shrink-0">
                         {uploadingField === 'posterUrl' ? (
@@ -441,13 +441,13 @@ export const AdminMoviesPage: React.FC = () => {
                   </div>
 
                   {/* Remote URL Fetcher */}
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                     <input
                       type="url"
                       value={remotePosterInput}
                       onChange={(e) => setRemotePosterInput(e.target.value)}
                       placeholder="Hoặc dán HTTPS URL ảnh ngoài để tải về Server..."
-                      className="flex-1 px-3 py-1.5 rounded-xl cinema-input text-[11px]"
+                      className="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl cinema-input text-[11px]"
                     />
                     <button
                       type="button"
@@ -488,7 +488,7 @@ export const AdminMoviesPage: React.FC = () => {
               </div>
 
               {/* Specs Row */}
-              <div className="grid grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div>
                   <label className="block font-bold text-slate-200 mb-1">
                     Thời lượng (phút)
@@ -574,7 +574,7 @@ export const AdminMoviesPage: React.FC = () => {
                         setFormData({ ...formData, bannerUrl: e.target.value })
                       }
                       placeholder="/img/movies/...-banner.jpg"
-                      className="flex-1 px-3 py-2 rounded-xl cinema-input font-mono text-[11px]"
+                      className="flex-1 min-w-0 px-3 py-2 rounded-xl cinema-input font-mono text-[11px]"
                     />
                     <label className="inline-flex items-center px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-100 font-bold cursor-pointer">
                       <Upload className="w-3.5 h-3.5" />

@@ -62,12 +62,12 @@ export const TrailerModal: React.FC = () => {
         aria-modal="true"
         aria-label={`Trailer phim ${trailerMovie.title}`}
         onClick={(e) => e.stopPropagation()}
-        className="relative animate-scale-in w-full max-w-5xl rounded-3xl bg-[#0B0F1A] border border-white/15 shadow-float overflow-hidden"
+        className="relative animate-scale-in w-full max-w-5xl max-h-[92dvh] flex flex-col rounded-3xl bg-[#0B0F1A] border border-white/15 shadow-float overflow-y-auto"
       >
         {/* Screening Room Header */}
-        <div className="px-5 py-4 sm:px-6 bg-[#0E1320]/95 border-b border-white/10 flex items-center justify-between gap-4">
+        <div className="px-3.5 py-3 sm:px-6 sm:py-4 bg-[#0E1320]/95 border-b border-white/10 flex items-center justify-between gap-2.5 sm:gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 border border-rose-400/30 flex items-center justify-center shrink-0">
+            <div className="hidden sm:flex w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 border border-rose-400/30 items-center justify-center shrink-0">
               <Film className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
@@ -105,7 +105,7 @@ export const TrailerModal: React.FC = () => {
               type="button"
               onClick={closeTrailer}
               aria-label="Đóng cửa sổ trailer"
-              className="p-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.15] border border-white/10 text-slate-200 transition-colors cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/[0.07] hover:bg-white/[0.15] border border-white/10 text-slate-200 transition-colors cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -138,6 +138,17 @@ export const TrailerModal: React.FC = () => {
               </Link>
             </div>
           )}
+        </div>
+
+        <div className="sm:hidden p-3.5 bg-[#0E1320]/95 border-t border-white/10 flex justify-center">
+          <Link
+            to={`/movies/${trailerMovie.id}`}
+            onClick={closeTrailer}
+            className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-gradient text-white text-xs font-bold shadow-luminous"
+          >
+            <Ticket className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Chọn Suất & Đặt Vé</span>
+          </Link>
         </div>
       </div>
     </div>

@@ -86,8 +86,8 @@ export const MovieCard: React.FC<MovieCardProps> = ({
             <AgeBadge rating={movie.ageRating} size="sm" />
           </div>
 
-          {/* Top-Right Duration */}
-          <div className="absolute top-2 right-2 sm:top-2.5 sm:right-2.5 z-10 pointer-events-none">
+          {/* Bottom-Left Duration */}
+          <div className="absolute bottom-2 left-2 sm:bottom-2.5 sm:left-2.5 z-10 pointer-events-none">
             <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-sm border border-white/15 text-[10px] font-mono font-semibold text-white/95">
               <Clock className="w-2.5 h-2.5 text-[#FF575F]" aria-hidden="true" />
               {movie.duration}p
@@ -104,7 +104,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
               }}
               aria-label={`Xem trailer ${movie.title}`}
               title={`Xem trailer ${movie.title}`}
-              className="absolute bottom-2.5 right-2.5 z-10 h-8 w-8 rounded-full border border-white/25 bg-black/70 text-white hover:bg-[#FF385C] hover:border-[#FF385C] backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer"
+              className="absolute bottom-2 right-2 sm:bottom-2.5 sm:right-2.5 z-10 h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-white/25 bg-black/70 text-white hover:bg-[#FF385C] hover:border-[#FF385C] backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 fill-current ml-0.5" aria-hidden="true" />
             </button>

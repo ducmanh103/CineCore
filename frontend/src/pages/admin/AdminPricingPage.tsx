@@ -161,11 +161,11 @@ export const AdminPricingPage: React.FC = () => {
           </h1>
         </div>
 
-        <div className="inline-flex p-1 rounded-2xl bg-white/[0.04] border border-white/10 w-fit">
+        <div className="inline-flex p-1 rounded-2xl bg-white/[0.04] border border-white/10 max-w-full w-full sm:w-fit overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setTab('RULES')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
               tab === 'RULES' ? 'btn-ncc-primary text-white' : 'text-slate-300'
             }`}
           >
@@ -174,7 +174,7 @@ export const AdminPricingPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setTab('HOLIDAYS')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
               tab === 'HOLIDAYS' ? 'btn-ncc-primary text-white' : 'text-slate-300'
             }`}
           >
@@ -193,7 +193,7 @@ export const AdminPricingPage: React.FC = () => {
           <select
             value={simShowtimeId}
             onChange={(e) => setSimShowtimeId(Number(e.target.value))}
-            className="h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white min-w-[240px]"
+            className="h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white w-full sm:w-auto sm:min-w-[240px] max-w-full"
           >
             {showtimes.map((st) => (
               <option key={st.id} value={st.id}>
@@ -207,7 +207,7 @@ export const AdminPricingPage: React.FC = () => {
           <select
             value={simCategory}
             onChange={(e) => setSimCategory(e.target.value as TicketCategory)}
-            className="h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white"
+            className="w-full sm:w-auto h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white"
           >
             <option value="ADULT">ADULT</option>
             <option value="U22">U22</option>
@@ -218,7 +218,7 @@ export const AdminPricingPage: React.FC = () => {
           <button
             type="button"
             onClick={runSimulator}
-            className="btn-ncc-primary h-10 px-5 rounded-full text-xs font-bold cursor-pointer"
+            className="btn-ncc-primary w-full sm:w-auto h-10 px-5 rounded-full text-xs font-bold cursor-pointer"
           >
             Tính thử giá ghế chuẩn
           </button>
@@ -244,7 +244,7 @@ export const AdminPricingPage: React.FC = () => {
           {/* Add Rule Form */}
           <form
             onSubmit={handleCreateRule}
-            className="rounded-2xl border border-white/10 bg-[#141923] p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
+            className="rounded-2xl border border-white/10 bg-[#141923] p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
           >
             <input
               type="text"
@@ -333,7 +333,7 @@ export const AdminPricingPage: React.FC = () => {
 
           {/* Rules Table */}
           <div className="rounded-2xl border border-white/10 bg-[#141923] overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[700px] text-left text-xs">
               <thead className="bg-white/[0.04] text-[#8B9BB4] uppercase text-[11px]">
                 <tr>
                   <th className="px-4 py-3">Tên quy tắc</th>
@@ -384,7 +384,7 @@ export const AdminPricingPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleDeleteRule(r)}
-                        className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                        className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-rose-400 hover:bg-rose-500/15 cursor-pointer"
                         aria-label={`Xóa ${r.name}`}
                       >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
@@ -400,32 +400,32 @@ export const AdminPricingPage: React.FC = () => {
         <div className="space-y-6">
           <form
             onSubmit={handleCreateHoliday}
-            className="rounded-2xl border border-white/10 bg-[#141923] p-5 flex flex-wrap items-center gap-3"
+            className="rounded-2xl border border-white/10 bg-[#141923] p-4 sm:p-5 flex flex-wrap items-center gap-3"
           >
             <input
               type="date"
               value={newHoliday.date}
               onChange={(e) => setNewHoliday((p) => ({ ...p, date: e.target.value }))}
-              className="h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white"
+              className="w-full sm:w-auto h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white"
             />
             <input
               type="text"
               value={newHoliday.name}
               onChange={(e) => setNewHoliday((p) => ({ ...p, name: e.target.value }))}
               placeholder="Tên ngày lễ"
-              className="flex-1 min-w-[200px] h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white"
+              className="w-full sm:w-auto sm:flex-1 sm:min-w-[200px] h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white"
             />
             <button
               type="submit"
-              className="btn-ncc-primary h-10 px-5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="btn-ncc-primary w-full sm:w-auto h-10 px-5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Calendar className="w-4 h-4" aria-hidden="true" />
               <span>Thêm ngày lễ</span>
             </button>
           </form>
 
-          <div className="rounded-2xl border border-white/10 bg-[#141923] overflow-hidden">
-            <table className="w-full text-left text-xs">
+          <div className="rounded-2xl border border-white/10 bg-[#141923] overflow-x-auto">
+            <table className="w-full min-w-[440px] text-left text-xs">
               <thead className="bg-white/[0.04] text-[#8B9BB4] uppercase text-[11px]">
                 <tr>
                   <th className="px-4 py-3">Ngày (YYYY-MM-DD)</th>
@@ -442,7 +442,7 @@ export const AdminPricingPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleDeleteHoliday(h.id)}
-                        className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                        className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-rose-400 hover:bg-rose-500/15 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>

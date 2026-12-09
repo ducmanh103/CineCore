@@ -25,6 +25,7 @@ export const ShowtimesPage: React.FC = () => {
 
   const urlDate = searchParams.get('date');
   const initialDate = urlDate && dates.includes(urlDate) ? urlDate : dates[0];
+  const rawFormat = (searchParams.get('format') || 'ALL').toUpperCase();
 
   const [selectedDate, setSelectedDate] = useState<string>(initialDate);
   const [selectedTheaterId, setSelectedTheaterId] = useState<string>(
@@ -33,7 +34,20 @@ export const ShowtimesPage: React.FC = () => {
   const [selectedMovieId, setSelectedMovieId] = useState<string>(
     searchParams.get('movieId') || '',
   );
-  const [screenFilter, setScreenFilter] = useState<string>('ALL');
+  const [screenFilter, setScreenFilter] = useState<string>(
+    ['2D', '3D', 'IMAX'].includes(rawFormat) ? rawFormat : 'ALL',
+  );
+
+  useEffect(() => {
+    const qDate = searchParams.get('date');
+    const qTheater = searchParams.get('theaterId') || '';
+    const qMovie = searchParams.get('movieId') || '';
+    const qFormat = (searchParams.get('format') || 'ALL').toUpperCase();
+    setSelectedDate(qDate && dates.includes(qDate) ? qDate : dates[0]);
+    setSelectedTheaterId(qTheater);
+    setSelectedMovieId(qMovie);
+    setScreenFilter(['2D', '3D', 'IMAX'].includes(qFormat) ? qFormat : 'ALL');
+  }, [searchParams, dates]);
 
   const [showtimes, setShowtimes] = useState<Showtime[]>([]);
   const [theaters, setTheaters] = useState<Theater[]>(DEFAULT_LANDING_DATA.theaters);
@@ -62,11 +76,17 @@ export const ShowtimesPage: React.FC = () => {
       .finally(() => setLoading(false));
   }, [selectedDate, selectedTheaterId, selectedMovieId]);
 
-  const syncQuery = (nextDate: string, nextTheater: string, nextMovie: string) => {
+  const syncQuery = (
+    nextDate: string,
+    nextTheater: string,
+    nextMovie: string,
+    nextFormat: string = screenFilter,
+  ) => {
     const next = new URLSearchParams();
     if (nextDate) next.set('date', nextDate);
     if (nextTheater) next.set('theaterId', nextTheater);
     if (nextMovie) next.set('movieId', nextMovie);
+    if (nextFormat && nextFormat !== 'ALL') next.set('format', nextFormat);
     setSearchParams(next, { replace: true });
   };
 
@@ -111,7 +131,7 @@ export const ShowtimesPage: React.FC = () => {
     setSelectedTheaterId('');
     setSelectedMovieId('');
     setScreenFilter('ALL');
-    syncQuery(selectedDate, '', '');
+    syncQuery(selectedDate, '', '', 'ALL');
   };
 
   const formatDDMMYYYY = (isoDate: string) => {
@@ -176,7 +196,7 @@ export const ShowtimesPage: React.FC = () => {
                 setSelectedTheaterId(e.target.value);
                 syncQuery(selectedDate, e.target.value, selectedMovieId);
               }}
-              className="h-9 pl-8 pr-4 rounded-md bg-[#1A1D23] border border-white/15 text-xs font-semibold text-white cursor-pointer"
+              className="w-full sm:w-auto max-w-full h-9 pl-8 pr-4 rounded-md bg-[#1A1D23] border border-white/15 text-xs font-semibold text-white cursor-pointer"
             >
               <option value="">Tất cả cụm rạp CineCore</option>
               {theaters.map((t) => (
@@ -191,7 +211,10 @@ export const ShowtimesPage: React.FC = () => {
             <button
               key={fmt}
               type="button"
-              onClick={() => setScreenFilter(fmt)}
+              onClick={() => {
+                setScreenFilter(fmt);
+                syncQuery(selectedDate, selectedTheaterId, selectedMovieId, fmt);
+              }}
               className={`h-9 px-3 rounded-md text-xs font-semibold cursor-pointer ${screenFilter === fmt ? 'btn-ncc-primary' : 'btn-ncc-outline'
                 }`}
             >
@@ -213,7 +236,7 @@ export const ShowtimesPage: React.FC = () => {
 
         {/* 3. Exact NCC 2-Column Horizontal Showtime Movie Cards */}
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 xl:gap-6 pt-2">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 xl:gap-6 pt-2">
             {Array.from({ length: 4 }).map((_, i) => (
               <ShowtimeCardSkeleton key={i} />
             ))}
@@ -240,7 +263,7 @@ export const ShowtimesPage: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:gap-6 pt-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:gap-6 pt-2">
             {movieCards.map(({ movie, slots }) => {
               const primaryFormat = slots[0]?.room?.screenType?.includes('IMAX')
                 ? 'IMAX'
@@ -275,7 +298,7 @@ export const ShowtimesPage: React.FC = () => {
                   <div className="flex flex-row sm:contents">
                     <Link
                       to={`/movies/${movie.id}`}
-                      className="relative w-[104px] sm:w-[170px] xl:w-[210px] min-h-[152px] sm:min-h-[260px] shrink-0 overflow-hidden"
+                      className="relative w-[104px] sm:w-[150px] lg:w-[160px] xl:w-[200px] min-h-[152px] sm:min-h-[240px] lg:min-h-[260px] shrink-0 overflow-hidden"
                     >
                       <img
                         src={

@@ -31,7 +31,7 @@ export const AiConciergeWidget: React.FC = () => {
 
   const isSeatSelection = pathname.startsWith('/booking/select-seat');
   const positionClass = isSeatSelection
-    ? 'bottom-24 left-3.5 lg:bottom-6 lg:left-6'
+    ? 'bottom-4 left-3.5 lg:bottom-6 lg:left-6'
     : 'bottom-[74px] right-3.5 md:bottom-6 md:right-6';
 
   useEffect(() => {
@@ -86,7 +86,7 @@ export const AiConciergeWidget: React.FC = () => {
   };
 
   return (
-    <div className={`fixed ${positionClass} z-40 transition-all`}>
+    <div className={`fixed ${positionClass} ${isOpen ? 'z-[60]' : 'z-40'} transition-all`}>
       {!isOpen && (
         <button
           type="button"
@@ -107,7 +107,7 @@ export const AiConciergeWidget: React.FC = () => {
         <div
           role="dialog"
           aria-label="Tư vấn đặt vé trực tuyến"
-          className="animate-scale-in w-[calc(100vw-2rem)] sm:w-[385px] h-[510px] max-h-[75vh] rounded-2xl action-panel flex flex-col overflow-hidden"
+          className="animate-scale-in w-[calc(100vw-1.75rem)] sm:w-[385px] h-[510px] max-h-[calc(100dvh-140px)] sm:max-h-[min(510px,calc(100dvh-6rem))] rounded-2xl action-panel flex flex-col overflow-hidden"
         >
           <div className="px-5 py-4 bg-[#141923] border-b border-white/10 flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -129,7 +129,7 @@ export const AiConciergeWidget: React.FC = () => {
               type="button"
               onClick={() => setIsOpen(false)}
               aria-label="Đóng cửa sổ hỗ trợ"
-              className="p-2 rounded-xl text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center rounded-xl text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -213,7 +213,7 @@ export const AiConciergeWidget: React.FC = () => {
                 type="button"
                 disabled={isLoading}
                 onClick={() => sendQuery(prompt)}
-                className="shrink-0 px-3 py-1 rounded-full bg-white/[0.06] hover:bg-[#FF414D]/20 hover:text-white border border-white/10 text-[11px] font-medium text-white/80 transition-colors cursor-pointer"
+                className="shrink-0 px-3 min-h-[36px] py-1.5 rounded-full bg-white/[0.06] hover:bg-[#FF414D]/20 hover:text-white border border-white/10 text-xs font-medium text-white/80 transition-colors cursor-pointer"
               >
                 {prompt}
               </button>
@@ -231,7 +231,7 @@ export const AiConciergeWidget: React.FC = () => {
               onChange={(e) => setInput(e.target.value)}
               placeholder="Nhập nội dung cần hỗ trợ"
               aria-label="Nhập nội dung cần hỗ trợ"
-              className="flex-1 px-3.5 py-2.5 rounded-xl cinema-input text-xs font-medium"
+              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl cinema-input text-xs font-medium"
             />
             <button
               type="submit"

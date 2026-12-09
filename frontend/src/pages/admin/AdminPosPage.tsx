@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { api } from '../../api/axios';
@@ -36,7 +36,8 @@ import {
 export const AdminPosPage: React.FC = () => {
   const { user } = useAuthStore();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialShowtimeId = Number(searchParams.get('showtimeId')) || 0;
+  const urlShowtimeId = Number(searchParams.get('showtimeId')) || 0;
+  const initialShowtimeIdRef = useRef<number>(urlShowtimeId);
 
   const [showtimes, setShowtimes] = useState<Showtime[]>([]);
   const [theaters, setTheaters] = useState<Theater[]>([]);
@@ -48,7 +49,7 @@ export const AdminPosPage: React.FC = () => {
   const [shiftClosingCash, setShiftClosingCash] = useState<number>(0);
   const [shiftNotes, setShiftNotes] = useState('');
   const [shiftSaving, setShiftSaving] = useState(false);
-  const [selectedShowtimeId, setSelectedShowtimeId] = useState<number>(initialShowtimeId);
+  const [selectedShowtimeId, setSelectedShowtimeId] = useState<number>(initialShowtimeIdRef.current);
   const [showtimeDetail, setShowtimeDetail] = useState<Showtime | null>(null);
   const [seats, setSeats] = useState<Seat[]>([]);
   const [loadingShowtimes, setLoadingShowtimes] = useState(true);
@@ -99,7 +100,7 @@ export const AdminPosPage: React.FC = () => {
             ? raw.filter((s) => s.room?.theater?.id === user.theaterId)
             : raw;
         setShowtimes(rows);
-        if (!initialShowtimeId && rows.length > 0) {
+        if (!initialShowtimeIdRef.current && rows.length > 0) {
           setSelectedShowtimeId(rows[0].id);
         }
       })
@@ -109,7 +110,13 @@ export const AdminPosPage: React.FC = () => {
     return () => {
       clearSelection();
     };
-  }, [initialShowtimeId, clearSelection, loadCurrentShift, user?.role, user?.theaterId]);
+  }, [clearSelection, loadCurrentShift, user?.role, user?.theaterId]);
+
+  useEffect(() => {
+    if (urlShowtimeId > 0) {
+      setSelectedShowtimeId((prev) => (prev === urlShowtimeId ? prev : urlShowtimeId));
+    }
+  }, [urlShowtimeId]);
 
   const loadSeats = useCallback(
     async (stId: number, silent = false) => {
@@ -144,7 +151,15 @@ export const AdminPosPage: React.FC = () => {
   useEffect(() => {
     if (!selectedShowtimeId) return;
     loadSeats(selectedShowtimeId, false);
-    setSearchParams({ showtimeId: String(selectedShowtimeId) }, { replace: true });
+    setSearchParams(
+      (prev) => {
+        if (prev.get('showtimeId') === String(selectedShowtimeId)) return prev;
+        const next = new URLSearchParams(prev);
+        next.set('showtimeId', String(selectedShowtimeId));
+        return next;
+      },
+      { replace: true },
+    );
 
     const socket = io('/seats', {
       transports: ['websocket', 'polling'],
@@ -358,7 +373,7 @@ export const AdminPosPage: React.FC = () => {
 
       {/* Showtime Picker */}
       <div className="rounded-2xl border border-white/10 bg-[#141923] p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <label htmlFor="pos-showtime" className="block text-xs font-bold text-[#8B9BB4] mb-1.5">
             Chọn suất chiếu đang mở bán
           </label>
@@ -397,7 +412,7 @@ export const AdminPosPage: React.FC = () => {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         {/* Seat Map + Concessions */}
         <div className="xl:col-span-2 space-y-5">
-          <div className="rounded-2xl border border-white/10 bg-[#141923] p-5 sm:p-6">
+          <div className="rounded-2xl border border-white/10 bg-[#141923] p-3.5 sm:p-6">
             {loadingSeats || !showtimeDetail ? (
               <div className="h-80 flex items-center justify-center text-sm text-[#8B9BB4]">
                 Đang tải sơ đồ phòng chiếu...
@@ -441,7 +456,7 @@ export const AdminPosPage: React.FC = () => {
                           onClick={() =>
                             setConcessionQty((p) => ({ ...p, [item.id]: Math.max(0, qty - 1) }))
                           }
-                          className="w-7 h-7 rounded-lg bg-white/10 disabled:opacity-35 flex items-center justify-center text-white cursor-pointer"
+                          className="w-9 h-9 rounded-lg bg-white/10 disabled:opacity-35 flex items-center justify-center text-white cursor-pointer"
                         >
                           <Minus className="w-3 h-3" />
                         </button>
@@ -454,7 +469,7 @@ export const AdminPosPage: React.FC = () => {
                           onClick={() =>
                             setConcessionQty((p) => ({ ...p, [item.id]: Math.min(10, qty + 1) }))
                           }
-                          className="w-7 h-7 rounded-lg bg-amber-500 disabled:opacity-35 flex items-center justify-center text-slate-950 font-bold cursor-pointer"
+                          className="w-9 h-9 rounded-lg bg-amber-500 disabled:opacity-35 flex items-center justify-center text-slate-950 font-bold cursor-pointer"
                         >
                           <Plus className="w-3 h-3" />
                         </button>
@@ -608,7 +623,7 @@ export const AdminPosPage: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl bg-[#121722] border border-white/15 p-6 space-y-5 shadow-float"
+            className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl bg-[#121722] border border-white/15 p-5 sm:p-6 space-y-5 shadow-float"
           >
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center">
@@ -688,14 +703,14 @@ export const AdminPosPage: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-scale-in action-panel rounded-[28px] w-full max-w-md p-6 space-y-4"
+            className="animate-scale-in action-panel rounded-[24px] sm:rounded-[28px] w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
               <h2 className="font-display font-extrabold text-lg text-white">Mở Ca Thu Ngân POS</h2>
               <button
                 type="button"
                 onClick={() => setShowOpenShiftModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -767,16 +782,16 @@ export const AdminPosPage: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-scale-in action-panel rounded-[28px] w-full max-w-md p-6 space-y-4"
+            className="animate-scale-in action-panel rounded-[24px] sm:rounded-[28px] w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
               <h2 className="font-display font-extrabold text-lg text-white">
                 Chốt Ca Thu Ngân #{activeShift.id}
               </h2>
               <button
                 type="button"
                 onClick={() => setShowCloseShiftModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-white cursor-pointer"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>

@@ -59,13 +59,20 @@ export const AdminLayout: React.FC = () => {
     (item) => !item.roles || (user?.role && item.roles.includes(user.role as any)),
   );
 
+  const isNavItemActive = (path: string) => {
+    if (path === '/admin') {
+      return location.pathname === '/admin' || location.pathname === '/admin/';
+    }
+    return location.pathname === path || location.pathname.startsWith(`${path}/`);
+  };
+
   const currentPageLabel =
-    navItems.find((i) => i.path === location.pathname)?.label || 'Quản lý hệ thống';
+    navItems.find((i) => isNavItemActive(i.path))?.label || 'Quản lý hệ thống';
 
   const handleLogout = async () => {
     await logout();
     toast.info('Đã đăng xuất khỏi trang quản lý');
-    navigate('/auth/login');
+    navigate('/auth/login', { replace: true });
   };
 
   const roleDisplayName =
@@ -109,7 +116,7 @@ export const AdminLayout: React.FC = () => {
           </span>
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = location.pathname === item.path;
+            const isActive = isNavItemActive(item.path);
             return (
               <Link
                 key={item.path}
@@ -173,7 +180,7 @@ export const AdminLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#10141B] text-white flex">
-      <aside className="hidden lg:block w-68 shrink-0 bg-[#0B0D13] border-r border-white/[0.08] sticky top-0 h-screen">
+      <aside className="hidden lg:block w-64 xl:w-72 shrink-0 bg-[#0B0D13] border-r border-white/[0.08] sticky top-0 h-screen">
         <SidebarContent />
       </aside>
 
@@ -183,7 +190,7 @@ export const AdminLayout: React.FC = () => {
           onClick={() => setSidebarOpen(false)}
         >
           <aside
-            className="w-72 h-full bg-[#0B0D13] border-r border-white/10 shadow-float"
+            className="w-72 max-w-[85vw] h-full bg-[#0B0D13] border-r border-white/10 shadow-float overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <SidebarContent />
@@ -192,22 +199,22 @@ export const AdminLayout: React.FC = () => {
       )}
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 h-16 glass-header px-4 sm:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 h-16 glass-header px-4 sm:px-8 flex items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Mở menu quản lý"
-              className="lg:hidden p-2 rounded-xl bg-white/[0.07] border border-white/10 text-white cursor-pointer"
+              className="lg:hidden w-9 h-9 flex items-center justify-center shrink-0 rounded-xl bg-white/[0.07] border border-white/10 text-white cursor-pointer"
             >
               <Menu className="w-4 h-4" aria-hidden="true" />
             </button>
-            <div className="flex items-center gap-2 text-xs sm:text-sm">
-              <span className="text-[#8B9BB4] font-medium hidden sm:inline">
+            <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0">
+              <span className="text-[#8B9BB4] font-medium hidden sm:inline shrink-0">
                 Quản lý rạp chiếu
               </span>
-              <span className="text-white/30 hidden sm:inline">/</span>
-              <span className="font-bold text-white">
+              <span className="text-white/30 hidden sm:inline shrink-0">/</span>
+              <span className="font-bold text-white truncate">
                 {currentPageLabel}
               </span>
             </div>

@@ -296,7 +296,7 @@ export const AdminShowtimesPage: React.FC = () => {
       ) : (
         <div className="cinema-card rounded-3xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-300">
+            <table className="w-full min-w-[760px] text-left text-xs text-slate-300">
               <thead className="bg-[#0B0F1A] text-slate-400 uppercase text-[11px] font-bold border-b border-white/[0.08]">
                 <tr>
                   <th className="py-3.5 px-5">Bộ Phim</th>
@@ -368,7 +368,7 @@ export const AdminShowtimesPage: React.FC = () => {
                           onClick={() => handleDelete(st)}
                           title="Xóa suất chiếu"
                           aria-label={`Xóa suất chiếu ${st.movie?.title}`}
-                          className="p-2 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-500/20 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -393,9 +393,9 @@ export const AdminShowtimesPage: React.FC = () => {
             aria-modal="true"
             aria-label="Lên lịch suất chiếu mới"
             onClick={(e) => e.stopPropagation()}
-            className="animate-scale-in action-panel rounded-[28px] w-full max-w-md p-6 sm:p-7 space-y-5"
+            className="animate-scale-in action-panel rounded-[24px] sm:rounded-[28px] w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-7 space-y-5"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3.5">
               <h2 className="font-display font-extrabold text-lg text-slate-50">
                 Lên Lịch Suất Chiếu Mới
               </h2>
@@ -403,7 +403,7 @@ export const AdminShowtimesPage: React.FC = () => {
                 type="button"
                 onClick={() => setShowModal(false)}
                 aria-label="Đóng hộp thoại"
-                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -529,17 +529,17 @@ export const AdminShowtimesPage: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-scale-in action-panel rounded-[28px] w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4"
+            className="animate-scale-in action-panel rounded-[24px] sm:rounded-[28px] w-full max-w-lg max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
               <h2 className="font-display font-extrabold text-lg text-slate-50 flex items-center gap-2">
-                <Layers className="w-5 h-5 text-indigo-400" />
+                <Layers className="w-5 h-5 text-indigo-400 shrink-0" />
                 <span>Xếp Lịch Chiếu Hàng Loạt</span>
               </h2>
               <button
                 type="button"
                 onClick={() => setShowBulkModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -575,7 +575,7 @@ export const AdminShowtimesPage: React.FC = () => {
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-200 mb-1">Từ ngày</label>
                   <input
@@ -707,17 +707,17 @@ export const AdminShowtimesPage: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-scale-in action-panel rounded-[28px] w-full max-w-md p-6 space-y-4"
+            className="animate-scale-in action-panel rounded-[24px] sm:rounded-[28px] w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
               <h2 className="font-display font-extrabold text-lg text-amber-300 flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5" />
+                <AlertTriangle className="w-5 h-5 shrink-0" />
                 <span>Hủy Suất Chiếu Khẩn Cấp</span>
               </h2>
               <button
                 type="button"
                 onClick={() => setCancelTarget(null)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>

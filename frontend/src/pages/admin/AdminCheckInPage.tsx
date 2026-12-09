@@ -122,7 +122,7 @@ export const AdminCheckInPage: React.FC = () => {
       </div>
 
       {/* Scanner Input Card */}
-      <div className="rounded-2xl border border-white/10 bg-[#141923] p-5 sm:p-6 space-y-4">
+      <div className="rounded-2xl border border-white/10 bg-[#141923] p-4 sm:p-6 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label htmlFor="qr-token-input" className="text-xs font-bold text-[#8B9BB4] block mb-1.5">
@@ -160,12 +160,12 @@ export const AdminCheckInPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
           <button
             type="button"
             disabled={loading}
             onClick={() => handleVerify()}
-            className="btn-ncc-primary h-10 px-6 rounded-full text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+            className="btn-ncc-primary h-10 px-6 rounded-full text-xs font-bold inline-flex items-center justify-center gap-2 w-full sm:w-auto cursor-pointer"
           >
             <Search className="w-4 h-4" aria-hidden="true" />
             <span>{loading ? 'Đang kiểm tra...' : 'Kiểm tra vé'}</span>
@@ -174,7 +174,7 @@ export const AdminCheckInPage: React.FC = () => {
           <button
             type="button"
             onClick={startCameraScan}
-            className="btn-ncc-outline h-10 px-5 rounded-full text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+            className="btn-ncc-outline h-10 px-5 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-2 w-full sm:w-auto cursor-pointer"
           >
             <Camera className="w-4 h-4 text-sky-400" aria-hidden="true" />
             <span>Quét bằng Camera</span>
@@ -185,7 +185,7 @@ export const AdminCheckInPage: React.FC = () => {
           <div className="pt-2">
             <video
               ref={videoRef}
-              className="w-full max-w-sm rounded-2xl border border-white/15 bg-black"
+              className="w-full max-w-sm aspect-[4/3] max-h-[50vh] object-cover mx-auto rounded-2xl border border-white/15 bg-black"
               muted
               playsInline
             />
@@ -196,7 +196,7 @@ export const AdminCheckInPage: React.FC = () => {
       {/* Verification Result Card */}
       {result && (
         <div
-          className={`rounded-2xl border p-6 space-y-4 ${
+          className={`rounded-2xl border p-4 sm:p-6 space-y-4 ${
             result.checkInState === 'VALID' || result.checkInState === 'CHECKED_IN'
               ? 'border-emerald-500/40 bg-emerald-500/10'
               : result.checkInState === 'TOO_EARLY'
@@ -230,7 +230,7 @@ export const AdminCheckInPage: React.FC = () => {
           </div>
 
           {result.ticket && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-[#0B0D13]/80 border border-white/10 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 rounded-xl bg-[#0B0D13]/80 border border-white/10 text-xs">
               <div>
                 <span className="text-[#8B9BB4] block">Phim</span>
                 <strong className="text-white">{result.ticket.movieTitle}</strong>
@@ -266,7 +266,7 @@ export const AdminCheckInPage: React.FC = () => {
               type="button"
               disabled={checkingIn}
               onClick={() => handleConfirmCheckIn(false)}
-              className="btn-ncc-primary h-11 px-7 rounded-full text-sm font-bold cursor-pointer"
+              className="btn-ncc-primary h-11 px-7 rounded-full text-sm font-bold w-full sm:w-auto cursor-pointer"
             >
               {checkingIn ? 'Đang xác nhận...' : 'Xác nhận vào phòng chiếu'}
             </button>
@@ -277,7 +277,7 @@ export const AdminCheckInPage: React.FC = () => {
               type="button"
               disabled={checkingIn}
               onClick={() => handleConfirmCheckIn(true)}
-              className="h-10 px-6 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
+              className="h-10 px-6 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold w-full sm:w-auto cursor-pointer"
             >
               Cho phép vào sớm (Staff Override)
             </button>

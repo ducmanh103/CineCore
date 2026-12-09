@@ -52,7 +52,7 @@ export const PublicLayout: React.FC = () => {
   return (
     <div
       className={`min-h-screen flex flex-col bg-[#080B11] text-white relative selection:bg-[#FF385C] selection:text-white ${
-        !isSeatSelection ? 'pb-16 md:pb-0' : ''
+        !isSeatSelection ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0' : ''
       }`}
     >
       {/* Accessible Skip Link */}
@@ -75,9 +75,9 @@ export const PublicLayout: React.FC = () => {
       {!isSeatSelection && (
         <nav
           aria-label="Điều hướng nhanh trên di động"
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 glass-dock px-2 py-1.5"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 glass-dock px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))]"
         >
-          <div className="grid grid-cols-5 items-center gap-1">
+          <div className="grid grid-cols-4 items-center gap-1">
             {mobileTabs.map((tab) => {
               const Icon = tab.icon;
               const active = isPathActive(tab.path);

@@ -320,13 +320,13 @@ export const AdminRevenuePage: React.FC = () => {
           )}
 
           {isAdmin ? (
-            <div className="inline-flex items-center gap-2 cinema-input rounded-xl px-3 py-2">
-              <Building2 className="w-3.5 h-3.5 text-cyan-300" aria-hidden="true" />
+            <div className="inline-flex items-center gap-2 cinema-input rounded-xl px-3 py-2 max-w-full w-full sm:w-auto">
+              <Building2 className="w-3.5 h-3.5 text-cyan-300 shrink-0" aria-hidden="true" />
               <select
                 value={selectedTheaterId}
                 aria-label="Lọc theo cụm rạp"
                 onChange={(e) => setSelectedTheaterId(e.target.value)}
-                className="bg-transparent text-xs font-semibold text-slate-100 focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs font-semibold text-slate-100 focus:outline-none cursor-pointer flex-1 min-w-0"
               >
                 <option value="" className="bg-[#0E1320]">
                   Tất cả cụm rạp
@@ -370,7 +370,7 @@ export const AdminRevenuePage: React.FC = () => {
       </div>
 
       {/* 6 KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
         <div className="cinema-card p-5 rounded-3xl flex items-center justify-between">
           <div>
             <span className="text-xs text-slate-400 font-semibold">Tổng Doanh Thu Thực Thu</span>
@@ -475,8 +475,8 @@ export const AdminRevenuePage: React.FC = () => {
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 cinema-card rounded-3xl p-6 space-y-4">
-          <div className="flex items-center justify-between">
+        <div className="lg:col-span-8 cinema-card rounded-3xl p-4 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display font-extrabold text-base text-slate-50">
               Biểu Đồ Doanh Thu 12 Tháng (Vé vs Bắp Nước)
             </h2>
@@ -487,7 +487,7 @@ export const AdminRevenuePage: React.FC = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-4 cinema-card rounded-3xl p-6 flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-4 cinema-card rounded-3xl p-4 sm:p-6 flex flex-col justify-between space-y-4">
           <div>
             <h2 className="font-display font-extrabold text-base text-slate-50">
               Tỷ Trọng Phương Thức Thanh Toán
@@ -554,7 +554,7 @@ export const AdminRevenuePage: React.FC = () => {
         {/* Tab 1: By Movie */}
         {activeTab === 'movies' && (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-300">
+            <table className="w-full min-w-[740px] text-left text-xs text-slate-300">
               <thead className="bg-[#0B0F1A] text-slate-400 uppercase text-[11px] font-bold border-b border-white/[0.08]">
                 <tr>
                   <th className="py-3.5 px-5">Bộ Phim</th>
@@ -606,7 +606,7 @@ export const AdminRevenuePage: React.FC = () => {
         {/* Tab 2: By Theater */}
         {activeTab === 'theaters' && (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-300">
+            <table className="w-full min-w-[700px] text-left text-xs text-slate-300">
               <thead className="bg-[#0B0F1A] text-slate-400 uppercase text-[11px] font-bold border-b border-white/[0.08]">
                 <tr>
                   <th className="py-3.5 px-5">Cụm Rạp</th>
@@ -670,7 +670,7 @@ export const AdminRevenuePage: React.FC = () => {
             </div>
 
             <div className="overflow-x-auto rounded-2xl border border-white/[0.08]">
-              <table className="w-full text-left text-xs text-slate-300">
+              <table className="w-full min-w-[660px] text-left text-xs text-slate-300">
                 <thead className="bg-[#0B0F1A] text-slate-400 uppercase text-[11px] font-bold border-b border-white/[0.08]">
                   <tr>
                     <th className="py-3 px-4">Suất Chiếu</th>
@@ -709,7 +709,7 @@ export const AdminRevenuePage: React.FC = () => {
         {/* Tab 4: POS Shifts Reconciliation */}
         {activeTab === 'shifts' && (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-300">
+            <table className="w-full min-w-[820px] text-left text-xs text-slate-300">
               <thead className="bg-[#0B0F1A] text-slate-400 uppercase text-[11px] font-bold border-b border-white/[0.08]">
                 <tr>
                   <th className="py-3.5 px-5">Ca #</th>

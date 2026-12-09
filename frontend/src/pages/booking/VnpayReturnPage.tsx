@@ -62,7 +62,7 @@ export const VnpayReturnPage: React.FC = () => {
 
   return (
     <div className="min-h-[76vh] flex items-center justify-center px-4 py-10">
-      <div className="animate-scale-in w-full max-w-md p-8 sm:p-10 rounded-[28px] action-panel text-center space-y-6">
+      <div className="animate-scale-in w-full max-w-md p-6 sm:p-10 rounded-[24px] sm:rounded-[28px] action-panel text-center space-y-6">
         <div className="flex justify-center">
           {status.isSuccess ? (
             <div className="w-20 h-20 rounded-3xl bg-emerald-500/15 text-emerald-300 flex items-center justify-center border border-emerald-400/35">
@@ -93,6 +93,7 @@ export const VnpayReturnPage: React.FC = () => {
         <div className="pt-2 flex flex-col gap-2.5">
           <Link
             to="/booking/my-tickets"
+            replace
             className="btn-ncc-primary w-full h-11 rounded-full font-semibold text-sm flex items-center justify-center gap-2"
           >
             <Ticket className="w-4 h-4" aria-hidden="true" />
@@ -101,6 +102,7 @@ export const VnpayReturnPage: React.FC = () => {
 
           <Link
             to="/"
+            replace
             className="btn-ncc-outline w-full h-11 rounded-full font-medium text-sm flex items-center justify-center gap-1.5"
           >
             <Home className="w-4 h-4" aria-hidden="true" />

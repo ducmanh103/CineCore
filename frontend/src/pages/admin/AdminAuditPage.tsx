@@ -78,11 +78,11 @@ export const AdminAuditPage: React.FC = () => {
           </h1>
         </div>
 
-        <div className="inline-flex p-1 rounded-2xl bg-white/[0.04] border border-white/10 w-fit">
+        <div className="inline-flex p-1 rounded-2xl bg-white/[0.04] border border-white/10 max-w-full w-full sm:w-fit overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setActiveTab('AUDIT')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
               activeTab === 'AUDIT' ? 'btn-ncc-primary text-white' : 'text-slate-300'
             }`}
           >
@@ -91,7 +91,7 @@ export const AdminAuditPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('REFUNDS')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
               activeTab === 'REFUNDS' ? 'btn-ncc-primary text-white' : 'text-slate-300'
             }`}
           >
@@ -122,7 +122,7 @@ export const AdminAuditPage: React.FC = () => {
             <Skeleton className="h-72 rounded-2xl" />
           ) : (
             <div className="rounded-2xl border border-white/10 bg-[#141923] overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[680px] text-left text-xs">
                 <thead className="bg-white/[0.04] text-[#8B9BB4] uppercase text-[11px]">
                   <tr>
                     <th className="px-4 py-3">Thời gian</th>
@@ -170,7 +170,7 @@ export const AdminAuditPage: React.FC = () => {
         </div>
       ) : (
         <div className="rounded-2xl border border-white/10 bg-[#141923] overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[720px] text-left text-xs">
             <thead className="bg-white/[0.04] text-[#8B9BB4] uppercase text-[11px]">
               <tr>
                 <th className="px-4 py-3">Mã đơn</th>
@@ -220,7 +220,7 @@ export const AdminAuditPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleProcessRefund(r, 'COMPLETED')}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px] rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold whitespace-nowrap cursor-pointer"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Hoàn tiền</span>
@@ -228,7 +228,7 @@ export const AdminAuditPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleProcessRefund(r, 'REJECTED')}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px] rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold whitespace-nowrap cursor-pointer"
                           >
                             <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Từ chối</span>
