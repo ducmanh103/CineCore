@@ -6,6 +6,12 @@ import {
   Calendar,
   BarChart3,
   Users,
+  Store,
+  QrCode,
+  ShieldCheck,
+  BadgeDollarSign,
+  Building2,
+  Popcorn,
   ArrowUpRight,
   Clapperboard,
   LogOut,
@@ -25,16 +31,32 @@ export const AdminLayout: React.FC = () => {
     setSidebarOpen(false);
   }, [location.pathname]);
 
-  const allNavItems = [
-    { label: 'Tổng quan rạp', path: '/admin', icon: LayoutDashboard, adminOnly: false },
-    { label: 'Quản lý phim', path: '/admin/movies', icon: Film, adminOnly: false },
-    { label: 'Quản lý lịch chiếu', path: '/admin/showtimes', icon: Calendar, adminOnly: false },
-    { label: 'Báo cáo doanh thu', path: '/admin/revenue', icon: BarChart3, adminOnly: false },
-    { label: 'Quản lý tài khoản', path: '/admin/users', icon: Users, adminOnly: true },
+  const allNavItems: Array<{
+    label: string;
+    path: string;
+    icon: any;
+    roles?: Array<'ADMIN' | 'THEATER_MANAGER' | 'STAFF'>;
+  }> = [
+    { label: 'Tổng quan rạp', path: '/admin', icon: LayoutDashboard },
+    { label: 'Bán vé POS', path: '/admin/pos', icon: Store },
+    { label: 'Soát vé QR', path: '/admin/checkin', icon: QrCode },
+    { label: 'Bắp nước F&B', path: '/admin/concessions', icon: Popcorn },
+    { label: 'Quản lý phim', path: '/admin/movies', icon: Film },
+    { label: 'Quản lý lịch chiếu', path: '/admin/showtimes', icon: Calendar },
+    {
+      label: 'Cụm rạp & Sơ đồ ghế',
+      path: '/admin/theaters',
+      icon: Building2,
+      roles: ['ADMIN', 'THEATER_MANAGER'],
+    },
+    { label: 'Báo cáo doanh thu', path: '/admin/revenue', icon: BarChart3 },
+    { label: 'Bảng giá động', path: '/admin/pricing', icon: BadgeDollarSign, roles: ['ADMIN'] },
+    { label: 'Quản lý tài khoản', path: '/admin/users', icon: Users, roles: ['ADMIN'] },
+    { label: 'Kiểm toán & Hoàn tiền', path: '/admin/audit-logs', icon: ShieldCheck, roles: ['ADMIN'] },
   ];
 
   const navItems = allNavItems.filter(
-    (item) => !item.adminOnly || user?.role === 'ADMIN',
+    (item) => !item.roles || (user?.role && item.roles.includes(user.role as any)),
   );
 
   const currentPageLabel =
@@ -46,7 +68,12 @@ export const AdminLayout: React.FC = () => {
     navigate('/auth/login');
   };
 
-  const roleDisplayName = user?.role === 'ADMIN' ? 'Ban quản trị' : 'Nhân viên rạp';
+  const roleDisplayName =
+    user?.role === 'ADMIN'
+      ? 'Ban quản trị'
+      : user?.role === 'THEATER_MANAGER'
+      ? 'Quản lý rạp'
+      : 'Nhân viên rạp';
 
   const SidebarContent = () => (
     <div className="flex flex-col justify-between h-full p-5 bg-[#0B0D13]">

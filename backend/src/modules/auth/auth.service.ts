@@ -46,6 +46,9 @@ export class AuthService implements OnModuleInit {
         phone: '0901000001',
         status: UserStatus.ACTIVE,
         roleId: 1,
+        membershipTier: 'VIP',
+        loyaltyPoints: 100,
+        totalSpentYear: 2500000,
         securityStamp: 'stamp-admin-1',
         createdAt: new Date(),
         role: { id: 1, name: RoleName.ADMIN, description: 'Quản trị viên' },
@@ -60,6 +63,7 @@ export class AuthService implements OnModuleInit {
         phone: '0901000002',
         status: UserStatus.ACTIVE,
         roleId: 2,
+        theaterId: 1,
         securityStamp: 'stamp-staff-2',
         createdAt: new Date(),
         role: { id: 2, name: RoleName.STAFF, description: 'Nhân viên bán vé' },
@@ -74,9 +78,28 @@ export class AuthService implements OnModuleInit {
         phone: '0901000003',
         status: UserStatus.ACTIVE,
         roleId: 3,
+        theaterId: null,
+        membershipTier: 'MEMBER',
+        loyaltyPoints: 50,
+        totalSpentYear: 350000,
         securityStamp: 'stamp-customer-3',
         createdAt: new Date(),
         role: { id: 3, name: RoleName.CUSTOMER, description: 'Khách hàng' },
+      },
+      {
+        id: 4,
+        username: 'manager1',
+        passwordHash: bcrypt.hashSync('Manager@123456', 10),
+        fullName: this.piiCrypto.encrypt('Lê Minh Quản Lý Rạp'),
+        email: this.piiCrypto.encrypt('manager1@cinecore.vn'),
+        emailHash: this.piiCrypto.computeEmailHash('manager1@cinecore.vn'),
+        phone: '0901000004',
+        status: UserStatus.ACTIVE,
+        roleId: 4,
+        theaterId: 1,
+        securityStamp: 'stamp-manager-4',
+        createdAt: new Date(),
+        role: { id: 4, name: RoleName.THEATER_MANAGER, description: 'Quản lý cụm rạp' },
       },
     ];
   }
@@ -335,6 +358,10 @@ export class AuthService implements OnModuleInit {
       phone: user.phone,
       avatarUrl: user.avatarUrl,
       role: user.role.name,
+      theaterId: user.theaterId ?? null,
+      membershipTier: user.membershipTier || 'MEMBER',
+      loyaltyPoints: user.loyaltyPoints ?? 0,
+      totalSpentYear: Number(user.totalSpentYear ?? 0),
       createdAt: user.createdAt,
     };
   }
@@ -345,6 +372,7 @@ export class AuthService implements OnModuleInit {
       username: user.username,
       role: user.role.name,
       securityStamp: user.securityStamp,
+      theaterId: user.theaterId ?? null,
     };
 
     const accessToken = this.jwtService.sign(payload);
@@ -358,7 +386,11 @@ export class AuthService implements OnModuleInit {
         fullName: this.piiCrypto.decrypt(user.fullName),
         email: this.piiCrypto.decrypt(user.email),
         role: user.role.name,
+        theaterId: user.theaterId ?? null,
         avatarUrl: user.avatarUrl,
+        membershipTier: user.membershipTier || 'MEMBER',
+        loyaltyPoints: user.loyaltyPoints ?? 0,
+        totalSpentYear: Number(user.totalSpentYear ?? 0),
       },
     };
   }

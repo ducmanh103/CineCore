@@ -43,7 +43,7 @@ export const useBookingStore = create<BookingState>((set) => ({
 
       const base = state.showtime ? Number(state.showtime.price) : 0;
       const total = updated.reduce(
-        (sum, s) => sum + base + getSeatSurcharge(s.seatType),
+        (sum, s) => sum + (s.computedPrice ?? base + getSeatSurcharge(s.seatType)),
         0,
       );
 

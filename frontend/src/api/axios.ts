@@ -10,8 +10,12 @@ export const api = axios.create({
 
 api.interceptors.response.use(
   (response) => {
+    // Return binary blobs directly (e.g. CSV/Excel export downloads)
+    if (response.data instanceof Blob) {
+      return response.data;
+    }
     // Return the response data body directly if wrapped by backend TransformInterceptor
-    if (response.data && 'data' in response.data) {
+    if (response.data && typeof response.data === 'object' && 'data' in response.data) {
       return response.data.data;
     }
     return response.data;

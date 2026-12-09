@@ -77,19 +77,17 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     showtimeId: number,
     seatIds: number[],
     userId: number,
-    ttlSeconds = 900,
+    ttlSeconds = 360,
   ): Promise<{ success: boolean; lockedSeats: number[] }> {
     const acquired: number[] = [];
 
-    if (!this.isReady()) {
-      // In-memory atomic lock fallback khi Redis 7 chưa được bật
+    const acquireInMemory = async () => {
       const now = Date.now();
       for (const seatId of seatIds) {
         const key = `seat:lock:${showtimeId}:${seatId}`;
         const existing = this.memStore.get(key);
         if (existing && existing.expiresAt > now) {
-          // Đã có người khóa ghế này -> rollback các ghế vừa lấy trong lượt này
-          await this.releaseSeatLocks(showtimeId, acquired);
+          await this.releaseSeatLocksIfOwner(showtimeId, acquired, userId);
           return { success: false, lockedSeats: [] };
         }
         this.memStore.set(key, {
@@ -99,6 +97,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         acquired.push(seatId);
       }
       return { success: true, lockedSeats: acquired };
+    };
+
+    if (!this.isReady()) {
+      return acquireInMemory();
     }
 
     try {
@@ -108,13 +110,14 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         if (result === 'OK') {
           acquired.push(seatId);
         } else {
-          await this.releaseSeatLocks(showtimeId, acquired);
+          await this.releaseSeatLocksIfOwner(showtimeId, acquired, userId);
           return { success: false, lockedSeats: [] };
         }
       }
       return { success: true, lockedSeats: acquired };
     } catch {
-      return { success: true, lockedSeats: seatIds };
+      await this.releaseSeatLocksIfOwner(showtimeId, acquired, userId);
+      return acquireInMemory();
     }
   }
 
@@ -128,6 +131,96 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       const keys = seatIds.map((id) => `seat:lock:${showtimeId}:${id}`);
       await this.client!.del(...keys);
     } catch {}
+  }
+
+  async releaseSeatLocksIfOwner(
+    showtimeId: number,
+    seatIds: number[],
+    ownerId: string | number,
+  ): Promise<void> {
+    if (!seatIds.length) return;
+    const ownerStr = String(ownerId);
+
+    for (const id of seatIds) {
+      const key = `seat:lock:${showtimeId}:${id}`;
+      const existing = this.memStore.get(key);
+      if (existing && existing.value === ownerStr) {
+        this.memStore.delete(key);
+      }
+    }
+
+    if (!this.isReady()) return;
+
+    const luaScript = `
+      if redis.call("get", KEYS[1]) == ARGV[1] then
+        return redis.call("del", KEYS[1])
+      else
+        return 0
+      end
+    `;
+
+    try {
+      await Promise.all(
+        seatIds.map((id) =>
+          this.client!.eval(luaScript, 1, `seat:lock:${showtimeId}:${id}`, ownerStr),
+        ),
+      );
+    } catch {}
+  }
+
+  async acquireUserCheckoutLock(userId: number, ttlSeconds = 5): Promise<boolean> {
+    const key = `user:checkout:lock:${userId}`;
+    const now = Date.now();
+
+    if (!this.isReady()) {
+      const existing = this.memStore.get(key);
+      if (existing && existing.expiresAt > now) {
+        return false;
+      }
+      this.memStore.set(key, { value: '1', expiresAt: now + ttlSeconds * 1000 });
+      return true;
+    }
+
+    try {
+      const res = await this.client!.set(key, '1', 'EX', ttlSeconds, 'NX');
+      return res === 'OK';
+    } catch {
+      const existing = this.memStore.get(key);
+      if (existing && existing.expiresAt > now) return false;
+      this.memStore.set(key, { value: '1', expiresAt: now + ttlSeconds * 1000 });
+      return true;
+    }
+  }
+
+  async releaseUserCheckoutLock(userId: number): Promise<void> {
+    const key = `user:checkout:lock:${userId}`;
+    this.memStore.delete(key);
+    if (!this.isReady()) return;
+    try {
+      await this.client!.del(key);
+    } catch {}
+  }
+
+  async checkRateLimit(key: string, ttlSeconds: number): Promise<boolean> {
+    const now = Date.now();
+    if (!this.isReady()) {
+      const existing = this.memStore.get(key);
+      if (existing && existing.expiresAt > now) {
+        return false;
+      }
+      this.memStore.set(key, { value: '1', expiresAt: now + ttlSeconds * 1000 });
+      return true;
+    }
+
+    try {
+      const res = await this.client!.set(key, '1', 'EX', ttlSeconds, 'NX');
+      return res === 'OK';
+    } catch {
+      const existing = this.memStore.get(key);
+      if (existing && existing.expiresAt > now) return false;
+      this.memStore.set(key, { value: '1', expiresAt: now + ttlSeconds * 1000 });
+      return true;
+    }
   }
 
   async getSeatLockOwner(showtimeId: number, seatId: number): Promise<string | null> {

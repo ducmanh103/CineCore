@@ -13,6 +13,7 @@ generator client {
 
 enum RoleName {
   ADMIN
+  THEATER_MANAGER
   STAFF
   CUSTOMER
 }
@@ -39,6 +40,7 @@ enum SeatType {
 enum TicketStatus {
   PENDING
   BOOKED
+  CHECKED_IN
   CANCELLED
   EXPIRED
 }
@@ -46,6 +48,8 @@ enum TicketStatus {
 enum PaymentMethod {
   CASH
   VNPAY
+  POS_CARD
+  VIETQR
 }
 
 enum PaymentStatus {
@@ -53,6 +57,119 @@ enum PaymentStatus {
   COMPLETED
   FAILED
   REFUNDED
+  NEEDS_REFUND_REVIEW
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+  EXPIRED
+  REFUND_PENDING
+  REFUNDED
+  NEEDS_REFUND_REVIEW
+}
+
+enum BookingChannel {
+  ONLINE
+  POS_COUNTER
+}
+
+enum SeatStatus {
+  ACTIVE
+  MAINTENANCE
+  DISABLED
+}
+
+enum RefundStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum NotificationChannel {
+  EMAIL
+  TELEGRAM
+}
+
+enum NotificationStatus {
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum MembershipTier {
+  MEMBER
+  U22
+  VIP
+  VVIP
+}
+
+enum TicketCategory {
+  ADULT
+  U22
+  CHILD
+  SENIOR
+}
+
+enum DayType {
+  ALL
+  WEEKDAY
+  WEDNESDAY
+  WEEKEND
+  HOLIDAY
+}
+
+enum TimeSlot {
+  ALL
+  MORNING
+  AFTERNOON
+  EVENING
+  LATE_NIGHT
+}
+
+enum PriceAdjustmentType {
+  FIXED_PRICE
+  SURCHARGE
+}
+
+enum ConcessionCategory {
+  COMBO
+  POPCORN
+  DRINK
+  SNACK
+}
+
+enum ConcessionPickupStatus {
+  NONE
+  PENDING
+  PREPARING
+  PICKED_UP
+  CANCELLED
+}
+
+enum PointTransactionType {
+  EARN
+  REDEEM
+  REFUND_REDEEM
+  ADJUST
+}
+
+enum RoomStatus {
+  ACTIVE
+  MAINTENANCE
+  INACTIVE
+}
+
+enum ShowtimeStatus {
+  SCHEDULED
+  CANCELLED
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
 }
 
 // ==========================================
@@ -81,10 +198,25 @@ model User {
   avatarUrl           String?              @map("avatar_url")
   status              UserStatus           @default(ACTIVE) @map("status")
   securityStamp       String               @default(uuid()) @map("security_stamp")
+  dateOfBirth         DateTime?            @map("date_of_birth")
+  membershipTier      MembershipTier       @default(MEMBER) @map("membership_tier")
+  loyaltyPoints       Int                  @default(0) @map("loyalty_points")
+  totalSpentYear      Decimal              @default(0) @db.Decimal(12, 2) @map("total_spent_year")
   roleId              Int                  @map("role_id")
+  theaterId           Int?                 @map("theater_id")
   role                Role                 @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  tickets             Ticket[]
+  assignedTheater     Theater?             @relation("TheaterStaff", fields: [theaterId], references: [id], onDelete: SetNull)
+  posShifts           PosShift[]
+  tickets             Ticket[]             @relation("UserTickets")
+  checkedInTickets    Ticket[]             @relation("CheckedInTickets")
+  orders              Order[]              @relation("UserOrders")
+  posOrders           Order[]              @relation("StaffOrders")
   payments            Payment[]
+  refundRequests      RefundRequest[]      @relation("UserRefundRequests")
+  processedRefunds    RefundRequest[]      @relation("ProcessedRefunds")
+  notifications       NotificationLog[]
+  pointTransactions   PointTransaction[]
+  pickedUpConcessions OrderConcessionItem[] @relation("PickedUpConcessions")
   auditLogs           AuditLog[]
   passwordResetTokens PasswordResetToken[]
   createdAt           DateTime             @default(now()) @map("created_at")
@@ -93,6 +225,7 @@ model User {
 
   @@index([status])
   @@index([roleId])
+  @@index([theaterId])
   @@map("users")
 }
 
@@ -173,45 +306,58 @@ model MovieGenre {
 }
 
 model Theater {
-  id        Int      @id @default(autoincrement()) @map("id")
-  name      String   @map("name")
-  slug      String   @unique @map("slug")
-  address   String   @map("address")
-  city      String   @default("Hà Nội") @map("city")
-  phone     String?  @map("phone")
-  rooms     Room[]
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id               Int                      @id @default(autoincrement()) @map("id")
+  name             String                   @map("name")
+  slug             String                   @unique @map("slug")
+  address          String                   @map("address")
+  city             String                   @default("Hà Nội") @map("city")
+  phone            String?                  @map("phone")
+  isActive         Boolean                  @default(true) @map("is_active")
+  openTime         String                   @default("08:00") @map("open_time")
+  closeTime        String                   @default("23:30") @map("close_time")
+  rooms            Room[]
+  staffMembers     User[]                   @relation("TheaterStaff")
+  posShifts        PosShift[]
+  concessionStocks TheaterConcessionStock[]
+  createdAt        DateTime                 @default(now()) @map("created_at")
+  updatedAt        DateTime                 @updatedAt @map("updated_at")
 
   @@map("theaters")
 }
 
 model Room {
-  id         Int        @id @default(autoincrement()) @map("id")
-  theaterId  Int        @map("theater_id")
-  name       String     @map("name")
-  screenType String     @default("2D Digital") @map("screen_type")
-  totalSeats Int        @default(0) @map("total_seats")
-  theater    Theater    @relation(fields: [theaterId], references: [id], onDelete: Cascade)
-  seats      Seat[]
-  showtimes  Showtime[]
-  createdAt  DateTime   @default(now()) @map("created_at")
-  updatedAt  DateTime   @updatedAt @map("updated_at")
+  id                    Int        @id @default(autoincrement()) @map("id")
+  theaterId             Int        @map("theater_id")
+  name                  String     @map("name")
+  screenType            String     @default("2D Digital") @map("screen_type")
+  totalSeats            Int        @default(0) @map("total_seats")
+  status                RoomStatus @default(ACTIVE) @map("status")
+  rowsCount             Int        @default(5) @map("rows_count")
+  colsCount             Int        @default(10) @map("cols_count")
+  cleaningBufferMinutes Int        @default(20) @map("cleaning_buffer_minutes")
+  theater               Theater    @relation(fields: [theaterId], references: [id], onDelete: Cascade)
+  seats                 Seat[]
+  showtimes             Showtime[]
+  createdAt             DateTime   @default(now()) @map("created_at")
+  updatedAt             DateTime   @updatedAt @map("updated_at")
 
   @@index([theaterId])
   @@map("rooms")
 }
 
 model Seat {
-  id         Int        @id @default(autoincrement()) @map("id")
-  roomId     Int        @map("room_id")
-  seatRow    String     @map("seat_row")    // e.g. 'A', 'B', 'C'
-  seatNumber Int        @map("seat_number") // e.g. 1, 2, 3
-  seatType   SeatType   @default(STANDARD) @map("seat_type")
-  room       Room       @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  tickets    Ticket[]
-  createdAt  DateTime   @default(now()) @map("created_at")
-  updatedAt  DateTime   @updatedAt @map("updated_at")
+  id            Int        @id @default(autoincrement()) @map("id")
+  roomId        Int        @map("room_id")
+  seatRow       String     @map("seat_row")    // e.g. 'A', 'B', 'C'
+  seatNumber    Int        @map("seat_number") // e.g. 1, 2, 3
+  seatType      SeatType   @default(STANDARD) @map("seat_type")
+  status        SeatStatus @default(ACTIVE) @map("status")
+  isAisleAfter  Boolean    @default(false) @map("is_aisle_after")
+  coupleGroupId String?    @map("couple_group_id")
+  room          Room       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  tickets       Ticket[]
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
 
   @@unique([roomId, seatRow, seatNumber])
   @@index([roomId])
@@ -219,67 +365,299 @@ model Seat {
 }
 
 model Showtime {
-  id        Int          @id @default(autoincrement()) @map("id")
-  movieId   Int          @map("movie_id")
-  roomId    Int          @map("room_id")
-  startTime DateTime     @map("start_time")
-  endTime   DateTime     @map("end_time")
-  price     Decimal      @db.Decimal(12, 2) @map("price")
-  movie     Movie        @relation(fields: [movieId], references: [id], onDelete: Restrict)
-  room      Room         @relation(fields: [roomId], references: [id], onDelete: Restrict)
-  tickets   Ticket[]
-  createdAt DateTime     @default(now()) @map("created_at")
-  updatedAt DateTime     @updatedAt @map("updated_at")
+  id           Int            @id @default(autoincrement()) @map("id")
+  movieId      Int            @map("movie_id")
+  roomId       Int            @map("room_id")
+  startTime    DateTime       @map("start_time")
+  endTime      DateTime       @map("end_time")
+  price        Decimal        @db.Decimal(12, 2) @map("price")
+  status       ShowtimeStatus @default(SCHEDULED) @map("status")
+  cancelReason String?        @map("cancel_reason")
+  cancelledAt  DateTime?      @map("cancelled_at")
+  movie        Movie          @relation(fields: [movieId], references: [id], onDelete: Restrict)
+  room         Room           @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  orders       Order[]
+  tickets      Ticket[]
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
 
   @@index([movieId])
   @@index([roomId])
   @@index([startTime])
+  @@index([status])
   @@map("showtimes")
 }
 
-model Ticket {
-  id          Int          @id @default(autoincrement()) @map("id")
-  showtimeId  Int          @map("showtime_id")
-  seatId      Int          @map("seat_id")
-  userId      Int          @map("user_id")
-  paymentId   Int?         @map("payment_id")
-  bookingCode String       @map("booking_code")
-  price       Decimal      @db.Decimal(12, 2) @map("price")
-  status      TicketStatus @default(PENDING) @map("status")
-  heldUntil   DateTime?    @map("held_until")
-  showtime    Showtime     @relation(fields: [showtimeId], references: [id], onDelete: Restrict)
-  seat        Seat         @relation(fields: [seatId], references: [id], onDelete: Restrict)
-  user        User         @relation(fields: [userId], references: [id], onDelete: Restrict)
-  payment     Payment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
+model Order {
+  id                     Int                    @id @default(autoincrement()) @map("id")
+  bookingCode            String                 @unique @map("booking_code")
+  userId                 Int                    @map("user_id")
+  staffId                Int?                   @map("staff_id")
+  shiftId                Int?                   @map("shift_id")
+  showtimeId             Int                    @map("showtime_id")
+  channel                BookingChannel         @default(ONLINE) @map("channel")
+  ticketSubtotal         Decimal                @default(0) @db.Decimal(12, 2) @map("ticket_subtotal")
+  concessionSubtotal     Decimal                @default(0) @db.Decimal(12, 2) @map("concession_subtotal")
+  pointsUsed             Int                    @default(0) @map("points_used")
+  pointsDiscount         Decimal                @default(0) @db.Decimal(12, 2) @map("points_discount")
+  pointsEarned           Int                    @default(0) @map("points_earned")
+  pointsAwardedAt        DateTime?              @map("points_awarded_at")
+  concessionPickupStatus ConcessionPickupStatus @default(NONE) @map("concession_pickup_status")
+  totalAmount            Decimal                @db.Decimal(12, 2) @map("total_amount")
+  status                 OrderStatus            @default(PENDING) @map("status")
+  heldUntil              DateTime?              @map("held_until")
+  customerEmail          String?                @map("customer_email")
+  ticketEmailSentAt      DateTime?              @map("ticket_email_sent_at")
+  bypassedOrphanSeatRule Boolean                @default(false) @map("bypassed_orphan_seat_rule")
+  cancelReason           String?                @map("cancel_reason")
+  cancelledAt            DateTime?              @map("cancelled_at")
+  user                   User                   @relation("UserOrders", fields: [userId], references: [id], onDelete: Restrict)
+  staff                  User?                  @relation("StaffOrders", fields: [staffId], references: [id], onDelete: SetNull)
+  shift                  PosShift?              @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  showtime               Showtime               @relation(fields: [showtimeId], references: [id], onDelete: Restrict)
+  tickets                Ticket[]
+  concessionItems        OrderConcessionItem[]
+  pointTransactions      PointTransaction[]
+  payment                Payment?
+  refundRequests         RefundRequest[]
+  notifications          NotificationLog[]
+  createdAt              DateTime               @default(now()) @map("created_at")
+  updatedAt              DateTime               @updatedAt @map("updated_at")
 
+  @@index([userId])
+  @@index([shiftId])
+  @@index([showtimeId])
+  @@index([status])
+  @@index([channel])
+  @@index([concessionPickupStatus])
+  @@map("orders")
+}
+
+model Ticket {
+  id             Int            @id @default(autoincrement()) @map("id")
+  orderId        Int?           @map("order_id")
+  showtimeId     Int            @map("showtime_id")
+  seatId         Int            @map("seat_id")
+  userId         Int            @map("user_id")
+  paymentId      Int?           @map("payment_id")
+  bookingCode    String         @map("booking_code")
+  qrToken        String?        @unique @map("qr_token")
+  ticketCategory TicketCategory @default(ADULT) @map("ticket_category")
+  price          Decimal        @db.Decimal(12, 2) @map("price")
+  status         TicketStatus   @default(PENDING) @map("status")
+  heldUntil      DateTime?    @map("held_until")
+  checkedInAt    DateTime?    @map("checked_in_at")
+  checkedInBy    Int?         @map("checked_in_by")
+  order          Order?       @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  showtime       Showtime     @relation(fields: [showtimeId], references: [id], onDelete: Restrict)
+  seat           Seat         @relation(fields: [seatId], references: [id], onDelete: Restrict)
+  user           User         @relation("UserTickets", fields: [userId], references: [id], onDelete: Restrict)
+  payment        Payment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  checkedInStaff User?        @relation("CheckedInTickets", fields: [checkedInBy], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@index([orderId])
   @@index([showtimeId])
   @@index([seatId])
   @@index([userId])
   @@index([bookingCode])
+  @@index([qrToken])
   @@index([status])
   @@map("tickets")
 }
 
 model Payment {
-  id              Int           @id @default(autoincrement()) @map("id")
-  userId          Int           @map("user_id")
-  bookingCode     String        @unique @map("booking_code")
-  amount          Decimal       @db.Decimal(12, 2) @map("amount")
-  method          PaymentMethod @default(VNPAY) @map("method")
-  status          PaymentStatus @default(PENDING) @map("status")
-  transactionId   String?       @map("transaction_id")
-  vnpResponseCode String?       @map("vnp_response_code")
-  paidAt          DateTime?     @map("paid_at")
-  user            User          @relation(fields: [userId], references: [id], onDelete: Restrict)
-  tickets         Ticket[]
-  createdAt       DateTime      @default(now()) @map("created_at")
-  updatedAt       DateTime      @updatedAt @map("updated_at")
+  id                Int           @id @default(autoincrement()) @map("id")
+  orderId           Int?          @unique @map("order_id")
+  userId            Int           @map("user_id")
+  bookingCode       String        @unique @map("booking_code")
+  amount            Decimal       @db.Decimal(12, 2) @map("amount")
+  method            PaymentMethod @default(VNPAY) @map("method")
+  status            PaymentStatus @default(PENDING) @map("status")
+  transactionId     String?       @map("transaction_id")
+  vnpResponseCode   String?       @map("vnp_response_code")
+  ipnReceivedAt     DateTime?     @map("ipn_received_at")
+  vnpAmountVerified Boolean       @default(false) @map("vnp_amount_verified")
+  paidAt            DateTime?     @map("paid_at")
+  order             Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  user              User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  tickets           Ticket[]
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
 
   @@index([userId])
   @@index([bookingCode])
   @@index([status])
   @@map("payments")
+}
+
+model RefundRequest {
+  id          Int          @id @default(autoincrement()) @map("id")
+  orderId     Int          @map("order_id")
+  userId      Int          @map("user_id")
+  reason      String       @map("reason")
+  amount      Decimal      @db.Decimal(12, 2) @map("amount")
+  status      RefundStatus @default(PENDING) @map("status")
+  processedBy Int?         @map("processed_by")
+  processedAt DateTime?    @map("processed_at")
+  note        String?      @map("note")
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user        User         @relation("UserRefundRequests", fields: [userId], references: [id], onDelete: Restrict)
+  processor   User?        @relation("ProcessedRefunds", fields: [processedBy], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  @@index([orderId])
+  @@index([userId])
+  @@index([status])
+  @@map("refund_requests")
+}
+
+model NotificationLog {
+  id           Int                 @id @default(autoincrement()) @map("id")
+  orderId      Int?                @map("order_id")
+  userId       Int?                @map("user_id")
+  channel      NotificationChannel @map("channel")
+  type         String              @map("type")
+  status       NotificationStatus  @map("status")
+  errorMessage String?             @map("error_message")
+  sentAt       DateTime?           @map("sent_at")
+  order        Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  user         User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt    DateTime            @default(now()) @map("created_at")
+
+  @@index([orderId])
+  @@index([userId])
+  @@index([channel])
+  @@map("notification_logs")
+}
+
+model PricingRule {
+  id             Int                 @id @default(autoincrement()) @map("id")
+  name           String              @map("name")
+  screenType     String?             @map("screen_type")
+  seatType       SeatType?           @map("seat_type")
+  dayType        DayType             @default(ALL) @map("day_type")
+  timeSlot       TimeSlot            @default(ALL) @map("time_slot")
+  ticketCategory TicketCategory      @default(ADULT) @map("ticket_category")
+  adjustmentType PriceAdjustmentType @map("adjustment_type")
+  amount         Decimal             @db.Decimal(12, 2) @map("amount")
+  priority       Int                 @default(10) @map("priority")
+  isActive       Boolean             @default(true) @map("is_active")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  @@index([isActive, priority])
+  @@map("pricing_rules")
+}
+
+model HolidayCalendar {
+  id        Int      @id @default(autoincrement()) @map("id")
+  date      DateTime @unique @db.Date @map("date")
+  name      String   @map("name")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("holiday_calendars")
+}
+
+model ConcessionItem {
+  id          Int                      @id @default(autoincrement()) @map("id")
+  name        String                   @map("name")
+  slug        String                   @unique @map("slug")
+  description String?                  @map("description")
+  category    ConcessionCategory       @default(COMBO) @map("category")
+  imageUrl    String?                  @map("image_url")
+  price       Decimal                  @db.Decimal(12, 2) @map("price")
+  isActive    Boolean                  @default(true) @map("is_active")
+  sortOrder   Int                      @default(0) @map("sort_order")
+  stocks      TheaterConcessionStock[]
+  orderItems  OrderConcessionItem[]
+  createdAt   DateTime                 @default(now()) @map("created_at")
+  updatedAt   DateTime                 @updatedAt @map("updated_at")
+
+  @@index([isActive, sortOrder])
+  @@map("concession_items")
+}
+
+model TheaterConcessionStock {
+  id            Int            @id @default(autoincrement()) @map("id")
+  theaterId     Int            @map("theater_id")
+  itemId        Int            @map("item_id")
+  stockQuantity Int            @default(100) @map("stock_quantity")
+  isAvailable   Boolean        @default(true) @map("is_available")
+  theater       Theater        @relation(fields: [theaterId], references: [id], onDelete: Cascade)
+  item          ConcessionItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  @@unique([theaterId, itemId])
+  @@index([theaterId])
+  @@map("theater_concession_stocks")
+}
+
+model OrderConcessionItem {
+  id           Int                    @id @default(autoincrement()) @map("id")
+  orderId      Int                    @map("order_id")
+  itemId       Int                    @map("item_id")
+  itemName     String                 @map("item_name")
+  quantity     Int                    @map("quantity")
+  unitPrice    Decimal                @db.Decimal(12, 2) @map("unit_price")
+  totalPrice   Decimal                @db.Decimal(12, 2) @map("total_price")
+  pickupStatus ConcessionPickupStatus @default(PENDING) @map("pickup_status")
+  pickedUpAt   DateTime?              @map("picked_up_at")
+  pickedUpBy   Int?                   @map("picked_up_by")
+  order        Order                  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  item         ConcessionItem         @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  staff        User?                  @relation("PickedUpConcessions", fields: [pickedUpBy], references: [id], onDelete: SetNull)
+  createdAt    DateTime               @default(now()) @map("created_at")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
+
+  @@index([orderId])
+  @@index([pickupStatus])
+  @@map("order_concession_items")
+}
+
+model PointTransaction {
+  id           Int                  @id @default(autoincrement()) @map("id")
+  userId       Int                  @map("user_id")
+  orderId      Int?                 @map("order_id")
+  type         PointTransactionType @map("type")
+  points       Int                  @map("points")
+  balanceAfter Int                  @map("balance_after")
+  description  String               @map("description")
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order        Order?               @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  createdAt    DateTime             @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([orderId])
+  @@map("point_transactions")
+}
+
+model PosShift {
+  id           Int         @id @default(autoincrement()) @map("id")
+  staffId      Int         @map("staff_id")
+  theaterId    Int         @map("theater_id")
+  status       ShiftStatus @default(OPEN) @map("status")
+  openingCash  Decimal     @db.Decimal(12, 2) @map("opening_cash")
+  closingCash  Decimal?    @db.Decimal(12, 2) @map("closing_cash")
+  expectedCash Decimal?    @db.Decimal(12, 2) @map("expected_cash")
+  cashVariance Decimal?    @db.Decimal(12, 2) @map("cash_variance")
+  cashSales    Decimal     @default(0) @db.Decimal(12, 2) @map("cash_sales")
+  qrSales      Decimal     @default(0) @db.Decimal(12, 2) @map("qr_sales")
+  cardSales    Decimal     @default(0) @db.Decimal(12, 2) @map("card_sales")
+  ordersCount  Int         @default(0) @map("orders_count")
+  notes        String?     @map("notes")
+  openedAt     DateTime    @default(now()) @map("opened_at")
+  closedAt     DateTime?   @map("closed_at")
+  staff        User        @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  theater      Theater     @relation(fields: [theaterId], references: [id], onDelete: Restrict)
+  orders       Order[]
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+
+  @@index([staffId, status])
+  @@index([theaterId, status])
+  @@map("pos_shifts")
 }
 

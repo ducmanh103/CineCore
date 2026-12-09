@@ -1,10 +1,10 @@
-import { Controller, Post, Get, Body, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, Body, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { PaymentsService } from './payments.service';
 import { CreateVnpayUrlDto } from './dto/payment.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Public } from '../../common/decorators/public.decorator';
-import { Request } from 'express';
+import { Request, Response } from 'express';
 
 @ApiTags('Payments')
 @Controller('payments')
@@ -29,5 +29,15 @@ export class PaymentsController {
   async vnpayReturn(@Query() query: Record<string, string>) {
     return this.paymentsService.processVnpayReturn(query);
   }
-}
 
+  @Public()
+  @Get('vnpay-ipn')
+  @ApiOperation({ summary: 'VNPay IPN Server-to-Server Webhook (Chuẩn RspCode/Message)' })
+  async vnpayIpn(
+    @Query() query: Record<string, string>,
+    @Res() res: Response,
+  ) {
+    const result = await this.paymentsService.processVnpayIpn(query);
+    return res.status(200).json(result);
+  }
+}

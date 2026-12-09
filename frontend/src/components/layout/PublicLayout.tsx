@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Home, Calendar, Tag, BadgeDollarSign, Ticket } from 'lucide-react';
+import { Home, Calendar, Film, Ticket } from 'lucide-react';
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
 import { AiConciergeWidget } from '../chatbot/AiConciergeWidget';
@@ -40,8 +40,7 @@ export const PublicLayout: React.FC = () => {
   const mobileTabs = [
     { label: 'Trang chủ', path: '/', icon: Home },
     { label: 'Lịch chiếu', path: '/showtimes', icon: Calendar, highlight: true },
-    { label: 'Khuyến mãi', path: '/promotions', icon: Tag },
-    { label: 'Giá vé', path: '/ticket-price', icon: BadgeDollarSign },
+    { label: 'Phim', path: '/movies', icon: Film },
     { label: 'Vé của tôi', path: '/booking/my-tickets', icon: Ticket },
   ];
 

@@ -10,8 +10,6 @@ import { MoviesPage } from '../pages/public/MoviesPage';
 import { MovieDetailPage } from '../pages/public/MovieDetailPage';
 import { ShowtimesPage } from '../pages/public/ShowtimesPage';
 
-import { PromotionsPage } from '../pages/public/PromotionsPage';
-
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 import { VerifyMfaPage } from '../pages/auth/VerifyMfaPage';
@@ -19,6 +17,7 @@ import { VerifyMfaPage } from '../pages/auth/VerifyMfaPage';
 import { SelectSeatPage } from '../pages/booking/SelectSeatPage';
 import { MyTicketsPage } from '../pages/booking/MyTicketsPage';
 import { VnpayReturnPage } from '../pages/booking/VnpayReturnPage';
+import { LoyaltyPage } from '../pages/account/LoyaltyPage';
 
 import { ProtectedRoute } from './ProtectedRoute';
 import { RoleRoute } from './RoleRoute';
@@ -39,6 +38,11 @@ const AdminShowtimesPage = lazy(() =>
     default: m.AdminShowtimesPage,
   })),
 );
+const AdminTheatersPage = lazy(() =>
+  import('../pages/admin/AdminTheatersPage').then((m) => ({
+    default: m.AdminTheatersPage,
+  })),
+);
 const AdminRevenuePage = lazy(() =>
   import('../pages/admin/AdminRevenuePage').then((m) => ({
     default: m.AdminRevenuePage,
@@ -47,6 +51,31 @@ const AdminRevenuePage = lazy(() =>
 const AdminUsersPage = lazy(() =>
   import('../pages/admin/AdminUsersPage').then((m) => ({
     default: m.AdminUsersPage,
+  })),
+);
+const AdminPosPage = lazy(() =>
+  import('../pages/admin/AdminPosPage').then((m) => ({
+    default: m.AdminPosPage,
+  })),
+);
+const AdminCheckInPage = lazy(() =>
+  import('../pages/admin/AdminCheckInPage').then((m) => ({
+    default: m.AdminCheckInPage,
+  })),
+);
+const AdminAuditPage = lazy(() =>
+  import('../pages/admin/AdminAuditPage').then((m) => ({
+    default: m.AdminAuditPage,
+  })),
+);
+const AdminPricingPage = lazy(() =>
+  import('../pages/admin/AdminPricingPage').then((m) => ({
+    default: m.AdminPricingPage,
+  })),
+);
+const AdminConcessionsPage = lazy(() =>
+  import('../pages/admin/AdminConcessionsPage').then((m) => ({
+    default: m.AdminConcessionsPage,
   })),
 );
 
@@ -67,7 +96,6 @@ export const AppRoutes: React.FC = () => {
           <Route path="/movies" element={<MoviesPage />} />
           <Route path="/movies/:id" element={<MovieDetailPage />} />
           <Route path="/showtimes" element={<ShowtimesPage />} />
-          <Route path="/promotions" element={<PromotionsPage />} />
 
           {/* Auth & 2FA */}
           <Route path="/auth/login" element={<LoginPage />} />
@@ -81,20 +109,31 @@ export const AppRoutes: React.FC = () => {
           {/* Protected Customer Wallet */}
           <Route element={<ProtectedRoute />}>
             <Route path="/booking/my-tickets" element={<MyTicketsPage />} />
+            <Route path="/account/loyalty" element={<LoyaltyPage />} />
           </Route>
         </Route>
 
         {/* 2. Enterprise Cinema Operations CMS Console */}
-        <Route element={<RoleRoute allowedRoles={['ADMIN', 'STAFF']} />}>
+        <Route element={<RoleRoute allowedRoles={['ADMIN', 'THEATER_MANAGER', 'STAFF']} />}>
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminDashboardPage />} />
+            <Route path="pos" element={<AdminPosPage />} />
+            <Route path="checkin" element={<AdminCheckInPage />} />
+            <Route path="concessions" element={<AdminConcessionsPage />} />
             <Route path="movies" element={<AdminMoviesPage />} />
             <Route path="showtimes" element={<AdminShowtimesPage />} />
             <Route path="revenue" element={<AdminRevenuePage />} />
 
+            {/* Manager & Admin Routes */}
+            <Route element={<RoleRoute allowedRoles={['ADMIN', 'THEATER_MANAGER']} />}>
+              <Route path="theaters" element={<AdminTheatersPage />} />
+            </Route>
+
             {/* Strict Admin-Only Route */}
             <Route element={<RoleRoute allowedRoles={['ADMIN']} />}>
+              <Route path="pricing" element={<AdminPricingPage />} />
               <Route path="users" element={<AdminUsersPage />} />
+              <Route path="audit-logs" element={<AdminAuditPage />} />
             </Route>
           </Route>
         </Route>

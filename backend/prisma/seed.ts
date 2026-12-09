@@ -1,4 +1,15 @@
-import { PrismaClient, RoleName, UserStatus, MovieStatus, SeatType } from '@prisma/client';
+import {
+  PrismaClient,
+  RoleName,
+  UserStatus,
+  MovieStatus,
+  SeatType,
+  DayType,
+  TimeSlot,
+  TicketCategory,
+  PriceAdjustmentType,
+  ConcessionCategory,
+} from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import * as path from 'path';
@@ -32,7 +43,7 @@ async function main() {
   console.log('🌱 Bắt đầu gieo mầm dữ liệu chuẩn CineCore từ CinemaManagement_PostgreSQL.sql...');
 
   // 1. Roles
-  console.log('👉 Tạo 3 vai trò hệ thống (ADMIN, STAFF, CUSTOMER)...');
+  console.log('👉 Tạo 4 vai trò hệ thống (ADMIN, THEATER_MANAGER, STAFF, CUSTOMER)...');
   const roles = await Promise.all([
     prisma.role.upsert({
       where: { name: RoleName.ADMIN },
@@ -40,9 +51,14 @@ async function main() {
       create: { name: RoleName.ADMIN, description: 'Quản trị viên toàn quyền hệ thống' },
     }),
     prisma.role.upsert({
+      where: { name: RoleName.THEATER_MANAGER },
+      update: {},
+      create: { name: RoleName.THEATER_MANAGER, description: 'Quản lý cụm rạp được phân công' },
+    }),
+    prisma.role.upsert({
       where: { name: RoleName.STAFF },
       update: {},
-      create: { name: RoleName.STAFF, description: 'Nhân viên quản lý rạp và bán vé' },
+      create: { name: RoleName.STAFF, description: 'Nhân viên bán vé và vận hành rạp' },
     }),
     prisma.role.upsert({
       where: { name: RoleName.CUSTOMER },
@@ -52,6 +68,7 @@ async function main() {
   ]);
 
   const adminRole = roles.find((r) => r.name === RoleName.ADMIN)!;
+  const managerRole = roles.find((r) => r.name === RoleName.THEATER_MANAGER)!;
   const staffRole = roles.find((r) => r.name === RoleName.STAFF)!;
   const customerRole = roles.find((r) => r.name === RoleName.CUSTOMER)!;
 
@@ -637,7 +654,224 @@ async function main() {
     }
   }
 
-  console.log(`✅ Hoàn tất gieo mầm CineCore thành công! Đã tạo ${showtimeCount} suất chiếu.`);
+  console.log(`✅ Đã tạo ${showtimeCount} suất chiếu.`);
+
+  // 7. Bảng giá động & Lịch ngày lễ (Phase 2)
+  console.log('👉 Gieo mầm Bảng giá động (PricingRule) & Ngày lễ (HolidayCalendar)...');
+  const existingRules = await prisma.pricingRule.count();
+  if (existingRules === 0) {
+    await prisma.pricingRule.createMany({
+      data: [
+        {
+          name: 'Phụ thu ghế VIP',
+          seatType: SeatType.VIP,
+          dayType: DayType.ALL,
+          timeSlot: TimeSlot.ALL,
+          ticketCategory: TicketCategory.ADULT,
+          adjustmentType: PriceAdjustmentType.SURCHARGE,
+          amount: 15000,
+          priority: 10,
+        },
+        {
+          name: 'Phụ thu ghế đôi Couple',
+          seatType: SeatType.COUPLE,
+          dayType: DayType.ALL,
+          timeSlot: TimeSlot.ALL,
+          ticketCategory: TicketCategory.ADULT,
+          adjustmentType: PriceAdjustmentType.SURCHARGE,
+          amount: 30000,
+          priority: 10,
+        },
+        {
+          name: 'Phụ thu phòng chiếu IMAX',
+          screenType: 'IMAX',
+          dayType: DayType.ALL,
+          timeSlot: TimeSlot.ALL,
+          ticketCategory: TicketCategory.ADULT,
+          adjustmentType: PriceAdjustmentType.SURCHARGE,
+          amount: 40000,
+          priority: 20,
+        },
+        {
+          name: 'Phụ thu phòng chiếu 3D / Gold Class',
+          screenType: '3D',
+          dayType: DayType.ALL,
+          timeSlot: TimeSlot.ALL,
+          ticketCategory: TicketCategory.ADULT,
+          adjustmentType: PriceAdjustmentType.SURCHARGE,
+          amount: 20000,
+          priority: 20,
+        },
+        {
+          name: 'Phụ thu Cuối tuần (T6 tối - CN)',
+          dayType: DayType.WEEKEND,
+          timeSlot: TimeSlot.ALL,
+          ticketCategory: TicketCategory.ADULT,
+          adjustmentType: PriceAdjustmentType.SURCHARGE,
+          amount: 15000,
+          priority: 15,
+        },
+        {
+          name: 'Phụ thu Ngày lễ',
+          dayType: DayType.HOLIDAY,
+          timeSlot: TimeSlot.ALL,
+          ticketCategory: TicketCategory.ADULT,
+          adjustmentType: PriceAdjustmentType.SURCHARGE,
+          amount: 25000,
+          priority: 25,
+        },
+        {
+          name: 'Thứ Tư vui vẻ (Đồng giá 2D)',
+          screenType: '2D',
+          dayType: DayType.WEDNESDAY,
+          timeSlot: TimeSlot.ALL,
+          ticketCategory: TicketCategory.ADULT,
+          adjustmentType: PriceAdjustmentType.FIXED_PRICE,
+          amount: 50000,
+          priority: 50,
+        },
+        {
+          name: 'Đồng giá U22 ngày thường (2D)',
+          screenType: '2D',
+          dayType: DayType.WEEKDAY,
+          timeSlot: TimeSlot.ALL,
+          ticketCategory: TicketCategory.U22,
+          adjustmentType: PriceAdjustmentType.FIXED_PRICE,
+          amount: 55000,
+          priority: 60,
+        },
+        {
+          name: 'Ưu đãi Trẻ em',
+          dayType: DayType.ALL,
+          timeSlot: TimeSlot.ALL,
+          ticketCategory: TicketCategory.CHILD,
+          adjustmentType: PriceAdjustmentType.SURCHARGE,
+          amount: -20000,
+          priority: 30,
+        },
+        {
+          name: 'Ưu đãi Người cao tuổi',
+          dayType: DayType.ALL,
+          timeSlot: TimeSlot.ALL,
+          ticketCategory: TicketCategory.SENIOR,
+          adjustmentType: PriceAdjustmentType.SURCHARGE,
+          amount: -20000,
+          priority: 30,
+        },
+      ],
+    });
+  }
+
+  const currentYear = new Date().getFullYear();
+  const holidays = [
+    { date: new Date(`${currentYear}-01-01T00:00:00.000Z`), name: 'Tết Dương Lịch' },
+    { date: new Date(`${currentYear}-04-30T00:00:00.000Z`), name: 'Ngày Giải phóng miền Nam' },
+    { date: new Date(`${currentYear}-05-01T00:00:00.000Z`), name: 'Ngày Quốc tế Lao động' },
+    { date: new Date(`${currentYear}-09-02T00:00:00.000Z`), name: 'Ngày Quốc Khánh' },
+  ];
+  for (const h of holidays) {
+    await prisma.holidayCalendar.upsert({
+      where: { date: h.date },
+      update: { name: h.name },
+      create: h,
+    });
+  }
+
+  // 8. Combo Bắp Nước (Concessions) & Tồn kho theo cụm rạp
+  console.log('👉 Gieo mầm Combo Bắp Nước & Tồn kho theo cụm rạp...');
+  const concessionSeeds = [
+    {
+      name: 'Combo Solo Điện Ảnh',
+      slug: 'combo-solo-dien-anh',
+      description: '01 Bắp Rang Bơ Lớn (Ngọt/Mặn) + 01 Nước Ngọt Cỡ Lớn 32oz',
+      category: ConcessionCategory.COMBO,
+      price: 79000,
+      sortOrder: 1,
+    },
+    {
+      name: 'Combo Couple Ngọt Ngào',
+      slug: 'combo-couple-ngot-ngao',
+      description: '01 Bắp Caramel Phô Mai Lớn + 02 Nước Ngọt Cỡ Lớn 32oz',
+      category: ConcessionCategory.COMBO,
+      price: 109000,
+      sortOrder: 2,
+    },
+    {
+      name: 'Combo Gia Đình & Nhóm Bạn',
+      slug: 'combo-gia-dinh-nhom-ban',
+      description: '02 Bắp Lớn Mix 2 Vị + 04 Nước Ngọt 32oz + 01 Snack Khoai Tây',
+      category: ConcessionCategory.COMBO,
+      price: 189000,
+      sortOrder: 3,
+    },
+    {
+      name: 'Nước Ngọt Coca-Cola / Sprite Lớn 32oz',
+      slug: 'nuoc-ngot-lon-32oz',
+      description: '01 Ly nước ngọt mát lạnh cỡ lớn 32oz',
+      category: ConcessionCategory.DRINK,
+      price: 35000,
+      sortOrder: 4,
+    },
+  ];
+
+  const allTheaters = await prisma.theater.findMany({ select: { id: true, slug: true }, orderBy: { id: 'asc' } });
+  const primaryTheaterId = allTheaters[0]?.id ?? null;
+
+  if (primaryTheaterId) {
+    const managerPasswordHash = await bcrypt.hash('Manager@123456', 10);
+    await prisma.user.upsert({
+      where: { username: 'staff1' },
+      update: { theaterId: primaryTheaterId },
+      create: {
+        username: 'staff1',
+        passwordHash: staffPasswordHash,
+        fullName: encryptPii('Trần Văn Nhân Viên'),
+        email: encryptPii('staff1@cinecore.vn'),
+        emailHash: computeEmailHash('staff1@cinecore.vn'),
+        phone: '0901000002',
+        status: UserStatus.ACTIVE,
+        roleId: staffRole.id,
+        theaterId: primaryTheaterId,
+      },
+    });
+    await prisma.user.upsert({
+      where: { username: 'manager1' },
+      update: { roleId: managerRole.id, theaterId: primaryTheaterId },
+      create: {
+        username: 'manager1',
+        passwordHash: managerPasswordHash,
+        fullName: encryptPii('Lê Minh Quản Lý Rạp'),
+        email: encryptPii('manager1@cinecore.vn'),
+        emailHash: computeEmailHash('manager1@cinecore.vn'),
+        phone: '0901000004',
+        status: UserStatus.ACTIVE,
+        roleId: managerRole.id,
+        theaterId: primaryTheaterId,
+      },
+    });
+  }
+
+  for (const itemData of concessionSeeds) {
+    const item = await prisma.concessionItem.upsert({
+      where: { slug: itemData.slug },
+      update: {},
+      create: itemData,
+    });
+    for (const th of allTheaters) {
+      await prisma.theaterConcessionStock.upsert({
+        where: { theaterId_itemId: { theaterId: th.id, itemId: item.id } },
+        update: {},
+        create: {
+          theaterId: th.id,
+          itemId: item.id,
+          stockQuantity: 100,
+          isAvailable: true,
+        },
+      });
+    }
+  }
+
+  console.log('✅ Hoàn tất gieo mầm CineCore Phase 1 + Phase 2 + Phase 3 thành công!');
 }
 
 main()

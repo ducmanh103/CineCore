@@ -54,7 +54,6 @@ export const Navbar: React.FC = () => {
     { label: 'Lịch chiếu', path: '/showtimes' },
     { label: 'Phim', path: '/movies' },
     { label: 'Vé của tôi', path: '/booking/my-tickets' },
-    { label: 'Khuyến mãi', path: '/promotions' },
   ];
 
   const isPathActive = (path: string) => {
@@ -146,12 +145,18 @@ export const Navbar: React.FC = () => {
                   )}
 
                   <div className="flex items-center gap-2 pl-1.5 pr-1.5 py-1 rounded-full bg-[#121722] border border-white/15 shrink-0">
-                    <div className="w-7 h-7 rounded-full btn-ncc-primary text-white font-bold text-xs flex items-center justify-center shrink-0">
-                      {(user.fullName || user.username).charAt(0).toUpperCase()}
-                    </div>
-                    <span className="text-xs font-semibold text-white hidden md:inline max-w-[120px] truncate whitespace-nowrap">
-                      {user.fullName || user.username}
-                    </span>
+                    <Link
+                      to="/account/loyalty"
+                      title="Hạng thành viên & Điểm thưởng"
+                      className="flex items-center gap-2 hover:opacity-90 transition-opacity"
+                    >
+                      <div className="w-7 h-7 rounded-full btn-ncc-primary text-white font-bold text-xs flex items-center justify-center shrink-0">
+                        {(user.fullName || user.username).charAt(0).toUpperCase()}
+                      </div>
+                      <span className="text-xs font-semibold text-white hidden md:inline max-w-[120px] truncate whitespace-nowrap">
+                        {user.fullName || user.username}
+                      </span>
+                    </Link>
                     <button
                       type="button"
                       onClick={handleLogout}
@@ -244,7 +249,7 @@ export const Navbar: React.FC = () => {
             {isAuthenticated && user ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between px-2">
-                  <div className="flex items-center gap-3">
+                  <Link to="/account/loyalty" className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-full btn-ncc-primary text-white font-bold text-xs flex items-center justify-center">
                       {(user.fullName || user.username).charAt(0).toUpperCase()}
                     </div>
@@ -252,9 +257,11 @@ export const Navbar: React.FC = () => {
                       <p className="text-sm font-bold text-white">
                         {user.fullName || user.username}
                       </p>
-                      <p className="text-xs text-[#8B9BB4]">Hội viên CineCore</p>
+                      <p className="text-xs text-[#8B9BB4]">
+                        {user.membershipTier || 'MEMBER'} • {user.loyaltyPoints ?? 0} điểm
+                      </p>
                     </div>
-                  </div>
+                  </Link>
                   <button
                     type="button"
                     onClick={handleLogout}

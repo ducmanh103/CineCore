@@ -11,7 +11,6 @@ import {
   Film,
   Building2,
   Clock,
-  BadgePercent,
   MapPin,
   ArrowRight,
   Phone,
@@ -53,49 +52,6 @@ const COMBO_DEALS = [
     accent: 'from-indigo-500/20 via-sky-500/5 to-transparent',
     borderAccent: 'border-indigo-400/30',
     highlight: 'Nhóm 3–4 người',
-  },
-];
-
-const PROMO_CARDS = [
-  {
-    id: 'u22',
-    tag: 'ƯU ĐÃI HỌC SINH • SINH VIÊN',
-    headline: '55.000Đ',
-    subHeadline: '/ VÉ 2D',
-    title: 'Thẻ thành viên U22 đồng giá 55.000đ từ Thứ 2 đến Thứ 6',
-    desc: 'Áp dụng cho khán giả từ 22 tuổi trở xuống khi đặt vé trực tuyến hoặc mua tại quầy.',
-    gradient: 'from-[#9F1239] via-[#E11D48] to-[#FB7185]',
-    link: '/ticket-price',
-  },
-  {
-    id: 'vnpay',
-    tag: 'THANH TOÁN QR 1 CHẠM',
-    headline: '-20.000Đ',
-    subHeadline: 'MỖI ĐƠN VÉ',
-    title: 'Giảm ngay 20.000đ khi quét mã VNPay-QR trên ứng dụng ngân hàng',
-    desc: 'Áp dụng cho hóa đơn đặt vé trực tuyến từ 150.000đ trên toàn hệ thống rạp.',
-    gradient: 'from-[#1E3A8A] via-[#2563EB] to-[#38BDF8]',
-    link: '/promotions',
-  },
-  {
-    id: 'wednesday',
-    tag: 'THỨ 4 VUI VẺ HÀNG TUẦN',
-    headline: '50.000Đ',
-    subHeadline: 'MỌI SUẤT 2D',
-    title: 'Ngày hội điện ảnh Thứ Tư — Đồng giá vé ghế thường & ghế VIP',
-    desc: 'Thưởng thức tất cả các bộ phim đang chiếu với mức giá ưu đãi đặc biệt mỗi Thứ Tư.',
-    gradient: 'from-[#581C87] via-[#7C3AED] to-[#C084FC]',
-    link: '/promotions',
-  },
-  {
-    id: 'combo-online',
-    tag: 'ĐẶT KÈM BẮP NƯỚC ONLINE',
-    headline: '-30%',
-    subHeadline: 'COMBO BẮP NƯỚC',
-    title: 'Ưu đãi giảm tới 30% khi đặt trước Combo Bắp Nước cùng vé xem phim',
-    desc: 'Nhận bắp rang mới nổ và nước mát tại quầy ưu tiên riêng mà không cần chờ đợi.',
-    gradient: 'from-[#92400E] via-[#D97706] to-[#FBBF24]',
-    link: '/promotions',
   },
 ];
 
@@ -502,92 +458,6 @@ export const HomePage: React.FC = () => {
           </div>
         </section>
       </div>
-
-      {/* 4. Promotions Section (Horizontal Swipe Carousel on Mobile, 4-Col Grid on Desktop) */}
-      <section
-        aria-label="Khuyến mãi và Ưu đãi"
-        className="mx-auto max-w-[1440px] px-4 md:px-6 pt-14 sm:pt-20 space-y-6 sm:space-y-8"
-      >
-        <div className="reveal-on-scroll flex items-end justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="h-3.5 w-3.5 sm:h-4 sm:w-4 rounded-full bg-[#FF385C] shadow-[0_0_14px_#FF385C]"
-              />
-              <h2 className="text-lg sm:text-2xl xl:text-3xl font-black uppercase tracking-tight text-white">
-                Khuyến mãi & Ưu đãi
-              </h2>
-            </div>
-
-          </div>
-
-          <div className="flex items-center gap-4">
-            <Link
-              to="/ticket-price"
-              className="hidden sm:inline text-sm font-bold text-amber-300 hover:underline"
-            >
-              Bảng giá vé chi tiết →
-            </Link>
-            <Link
-              to="/promotions"
-              className="btn-ncc-outline h-8 sm:h-9 px-3.5 sm:px-4 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <span>Tất cả</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-
-        <div className="reveal-on-scroll flex overflow-x-auto snap-x snap-mandatory gap-3.5 -mx-4 px-4 pb-2 no-scrollbar md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-5 md:mx-0 md:px-0 md:pb-0">
-          {PROMO_CARDS.map((promo) => (
-            <Link
-              key={promo.id}
-              to={promo.link}
-              className="group holo-card rounded-2xl overflow-hidden flex flex-col justify-between w-[82vw] max-w-[300px] shrink-0 snap-start md:w-auto md:max-w-none"
-            >
-              <div
-                className={`relative h-36 sm:h-40 w-full bg-gradient-to-br ${promo.gradient} p-4 sm:p-5 flex flex-col justify-between overflow-hidden`}
-              >
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -right-8 -bottom-8 w-36 h-36 rounded-full bg-white/10 blur-xl"
-                />
-                <div className="relative z-10">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-black/35 backdrop-blur-md border border-white/20 text-[10px] font-extrabold text-white uppercase tracking-wider">
-                    <BadgePercent className="w-3 h-3" aria-hidden="true" />
-                    {promo.tag}
-                  </span>
-                </div>
-
-                <div className="relative z-10">
-                  <span className="font-mono text-2xl sm:text-3xl font-black text-white tracking-tight">
-                    {promo.headline}
-                  </span>
-                  <span className="ml-2 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-white/90">
-                    {promo.subHeadline}
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-2.5">
-                <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-white leading-snug group-hover:text-[#FF7A63] transition-colors">
-                    {promo.title}
-                  </h3>
-                  <p className="text-xs text-[#8B9BB4] leading-relaxed line-clamp-2">
-                    {promo.desc}
-                  </p>
-                </div>
-                <span className="text-xs font-semibold text-white/75 group-hover:text-white inline-flex items-center gap-1 pt-1">
-                  <span>Xem chi tiết</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
 
       {/* 5. Featured Popcorn & Drink Combos (Horizontal Swipe on Mobile, 3-Col Grid on Desktop) */}
       <section

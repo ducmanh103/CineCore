@@ -6,6 +6,8 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { RedisModule } from './modules/redis/redis.module';
 import { CryptoModule } from './common/crypto/crypto.module';
+import { AuditModule } from './modules/audit/audit.module';
+import { RealtimeModule } from './modules/realtime/realtime.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { MoviesModule } from './modules/movies/movies.module';
@@ -13,6 +15,10 @@ import { TheatersModule } from './modules/theaters/theaters.module';
 import { ShowtimesModule } from './modules/showtimes/showtimes.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { PricingModule } from './modules/pricing/pricing.module';
+import { ConcessionsModule } from './modules/concessions/concessions.module';
+import { LoyaltyModule } from './modules/loyalty/loyalty.module';
+import { PosShiftsModule } from './modules/pos-shifts/pos-shifts.module';
 import { ChatbotModule } from './modules/chatbot/chatbot.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { StorageModule } from './modules/storage/storage.module';
@@ -32,11 +38,17 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
     PrismaModule,
     RedisModule,
     CryptoModule,
+    AuditModule,
+    RealtimeModule,
     NotificationsModule,
     AuthModule,
     MoviesModule,
     TheatersModule,
     ShowtimesModule,
+    PricingModule,
+    ConcessionsModule,
+    LoyaltyModule,
+    PosShiftsModule,
     BookingsModule,
     PaymentsModule,
     ChatbotModule,

@@ -16,6 +16,7 @@ import { MoviesService } from './movies.service';
 import { CreateMovieDto, UpdateMovieDto } from './dto/movie.dto';
 import { MovieStatus, RoleName } from '@prisma/client';
 import { Public } from '../../common/decorators/public.decorator';
+import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -59,38 +60,52 @@ export class MoviesController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RoleName.ADMIN, RoleName.STAFF)
+  @Roles(RoleName.ADMIN, RoleName.THEATER_MANAGER, RoleName.STAFF)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Thêm bộ phim mới (Admin/Staff)' })
-  async create(@Body() dto: CreateMovieDto) {
-    return this.moviesService.createMovie(dto);
+  async create(
+    @Body() dto: CreateMovieDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.moviesService.createMovie(dto, user?.id);
   }
 
   @Put(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RoleName.ADMIN, RoleName.STAFF)
+  @Roles(RoleName.ADMIN, RoleName.THEATER_MANAGER, RoleName.STAFF)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Cập nhật thông tin phim (Admin/Staff)' })
-  async update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateMovieDto) {
-    return this.moviesService.updateMovie(id, dto);
+  async update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateMovieDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.moviesService.updateMovie(id, dto, user?.id);
   }
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RoleName.ADMIN, RoleName.STAFF)
+  @Roles(RoleName.ADMIN, RoleName.THEATER_MANAGER, RoleName.STAFF)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Cập nhật nhanh thông tin phim (Admin/Staff)' })
-  async patch(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateMovieDto) {
-    return this.moviesService.updateMovie(id, dto);
+  async patch(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateMovieDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.moviesService.updateMovie(id, dto, user?.id);
   }
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RoleName.ADMIN, RoleName.STAFF)
+  @Roles(RoleName.ADMIN, RoleName.THEATER_MANAGER, RoleName.STAFF)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Xóa hoặc ngừng chiếu phim (Admin/Staff)' })
-  async remove(@Param('id', ParseIntPipe) id: number) {
-    return this.moviesService.deleteMovie(id);
+  async remove(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.moviesService.deleteMovie(id, user?.id);
   }
 }
 

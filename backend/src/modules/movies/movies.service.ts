@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { AuditService } from '../audit/audit.service';
 import { MovieStatus } from '@prisma/client';
 import { CreateMovieDto, UpdateMovieDto } from './dto/movie.dto';
 import {
@@ -16,6 +17,7 @@ export class MoviesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    @Optional() private readonly auditService?: AuditService,
   ) {}
 
   async findAll(params: {
@@ -181,7 +183,7 @@ export class MoviesService {
       .replace(/^-+|-+$/g, '');
   }
 
-  async createMovie(dto: CreateMovieDto) {
+  async createMovie(dto: CreateMovieDto, actorUserId?: number) {
     const slug = `${this.slugify(dto.title || 'movie')}-${Date.now().toString().slice(-4)}`;
     if (this.prisma.isConnected()) {
       const movie = await this.prisma.movie.create({
@@ -202,6 +204,13 @@ export class MoviesService {
         include: { genres: { include: { genre: true } } },
       });
       await this.redis.delCacheByPattern('cache:home:*');
+      await this.auditService?.log({
+        userId: actorUserId,
+        action: 'CREATE_MOVIE',
+        resource: 'Movie',
+        resourceId: movie.id,
+        details: { title: movie.title, status: movie.status },
+      });
       return movie;
     }
 
@@ -223,10 +232,17 @@ export class MoviesService {
     };
     FALLBACK_MOVIES.unshift(newMovie);
     await this.redis.delCacheByPattern('cache:home:*');
+    await this.auditService?.log({
+      userId: actorUserId,
+      action: 'CREATE_MOVIE',
+      resource: 'Movie',
+      resourceId: newMovie.id,
+      details: { title: newMovie.title, status: newMovie.status },
+    });
     return newMovie;
   }
 
-  async updateMovie(id: number, dto: UpdateMovieDto) {
+  async updateMovie(id: number, dto: UpdateMovieDto, actorUserId?: number) {
     if (this.prisma.isConnected()) {
       const existing = await this.prisma.movie.findUnique({ where: { id } });
       if (!existing) throw new NotFoundException('Không tìm thấy phim.');
@@ -249,6 +265,13 @@ export class MoviesService {
         include: { genres: { include: { genre: true } } },
       });
       await this.redis.delCacheByPattern('cache:home:*');
+      await this.auditService?.log({
+        userId: actorUserId,
+        action: 'UPDATE_MOVIE',
+        resource: 'Movie',
+        resourceId: id,
+        details: { title: updated.title, status: updated.status },
+      });
       return updated;
     }
 
@@ -256,10 +279,17 @@ export class MoviesService {
     if (idx === -1) throw new NotFoundException('Không tìm thấy phim.');
     FALLBACK_MOVIES[idx] = { ...FALLBACK_MOVIES[idx], ...dto } as any;
     await this.redis.delCacheByPattern('cache:home:*');
+    await this.auditService?.log({
+      userId: actorUserId,
+      action: 'UPDATE_MOVIE',
+      resource: 'Movie',
+      resourceId: id,
+      details: { title: FALLBACK_MOVIES[idx].title },
+    });
     return FALLBACK_MOVIES[idx];
   }
 
-  async deleteMovie(id: number) {
+  async deleteMovie(id: number, actorUserId?: number) {
     if (this.prisma.isConnected()) {
       const existing = await this.prisma.movie.findUnique({ where: { id } });
       if (!existing) throw new NotFoundException('Không tìm thấy phim.');
@@ -271,6 +301,12 @@ export class MoviesService {
           data: { status: MovieStatus.ENDED },
         });
         await this.redis.delCacheByPattern('cache:home:*');
+        await this.auditService?.log({
+          userId: actorUserId,
+          action: 'ARCHIVE_MOVIE',
+          resource: 'Movie',
+          resourceId: id,
+        });
         return {
           message: 'Phim đã có lịch chiếu nên được chuyển sang trạng thái ENDED.',
           movie: ended,
@@ -279,12 +315,24 @@ export class MoviesService {
 
       await this.prisma.movie.delete({ where: { id } });
       await this.redis.delCacheByPattern('cache:home:*');
+      await this.auditService?.log({
+        userId: actorUserId,
+        action: 'DELETE_MOVIE',
+        resource: 'Movie',
+        resourceId: id,
+      });
       return { message: 'Đã xóa phim thành công.' };
     }
 
     const idx = FALLBACK_MOVIES.findIndex((m) => m.id === id);
     if (idx !== -1) FALLBACK_MOVIES.splice(idx, 1);
     await this.redis.delCacheByPattern('cache:home:*');
+    await this.auditService?.log({
+      userId: actorUserId,
+      action: 'DELETE_MOVIE',
+      resource: 'Movie',
+      resourceId: id,
+    });
     return { message: 'Đã xóa phim thành công.' };
   }
 }

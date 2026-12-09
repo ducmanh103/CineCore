@@ -5,6 +5,7 @@ export interface AuthenticatedUser {
   username: string;
   role: string;
   securityStamp: string;
+  theaterId?: number | null;
 }
 
 export const CurrentUser = createParamDecorator(

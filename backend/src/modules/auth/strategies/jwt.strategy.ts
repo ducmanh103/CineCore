@@ -10,6 +10,7 @@ export interface JwtPayload {
   username: string;
   role: string;
   securityStamp: string;
+  theaterId?: number | null;
 }
 
 @Injectable()
@@ -57,6 +58,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             username: user.username,
             role: user.role.name,
             securityStamp: user.securityStamp,
+            theaterId: user.theaterId ?? null,
           };
         } catch (err) {
           if (err instanceof UnauthorizedException) throw err;
@@ -71,6 +73,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       username: payload.username,
       role: payload.role,
       securityStamp: payload.securityStamp,
+      theaterId: payload.theaterId ?? null,
     };
   }
 }
