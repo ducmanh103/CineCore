@@ -8,12 +8,20 @@
     "frontend"
   ],
   "scripts": {
+    "postinstall": "node scripts/postinstall.mjs",
+    "up": "node scripts/dev-up.mjs",
+    "db:setup": "node scripts/dev-up.mjs --db-only",
+    "db:migrate:deploy": "node --env-file=.env node_modules/prisma/build/index.js migrate deploy --schema=backend/prisma/schema.prisma",
+    "db:seed:if-empty": "npm --workspace=backend run prisma:seed -- --if-empty",
+    "test": "node scripts/run-tests.mjs",
     "dev": "concurrently -n \"BACKEND,FRONTEND\" -c \"blue,magenta\" \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:backend": "npm --workspace=backend run start:dev",
     "dev:frontend": "npm --workspace=frontend run dev",
     "build": "npm --workspace=backend run build && npm --workspace=frontend run build",
     "docker:up": "docker compose -f docker-compose.local.yml up -d",
     "docker:down": "docker compose -f docker-compose.local.yml down",
+    "docker:prod:up": "docker compose -f docker-compose.prod.yml up -d --build",
+    "docker:prod:down": "docker compose -f docker-compose.prod.yml down",
     "prisma:generate": "npm --workspace=backend run prisma:generate",
     "prisma:migrate": "npm --workspace=backend run prisma:migrate",
     "prisma:seed": "npm --workspace=backend run prisma:seed",
@@ -23,4 +31,3 @@
     "concurrently": "^9.1.2"
   }
 }
-

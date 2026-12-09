@@ -11,36 +11,47 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   // In-memory fallback khi Redis 7 chưa được bật hoặc chạy local
   private readonly memStore = new Map<string, { value: string; expiresAt: number }>();
 
-  constructor(private readonly configService: ConfigService) {}
+  constructor(private readonly configService: ConfigService) { }
 
   onModuleInit() {
+    const redisUrl = this.configService.get<string>('REDIS_URL');
     const host = this.configService.get<string>('REDIS_HOST', 'localhost');
     const port = Number(this.configService.get<number>('REDIS_PORT', 6379));
     const password = this.configService.get<string>('REDIS_PASSWORD', 'redis123');
 
     try {
-      this.client = new Redis({
-        host,
-        port,
-        password: password || undefined,
-        retryStrategy: (times) => {
+      const redisOptions = {
+        retryStrategy: (times: number) => {
           if (times > 3) return null; // stop retrying after 3 attempts
           return Math.min(times * 1000, 2000);
         },
         maxRetriesPerRequest: 1,
         enableOfflineQueue: false,
         lazyConnect: true,
-      });
+      };
+
+      this.client = redisUrl
+        ? new Redis(redisUrl, redisOptions)
+        : new Redis({
+          host,
+          port,
+          password: password || undefined,
+          ...redisOptions,
+        });
 
       this.client.connect().then(() => {
         this.isConnected = true;
-        this.logger.log(`Đã kết nối thành công tới Redis 7 tại ${host}:${port}`);
+        this.logger.log(
+          redisUrl
+            ? 'Đã kết nối thành công tới Redis 7 qua REDIS_URL'
+            : `Đã kết nối thành công tới Redis 7 tại ${host}:${port}`,
+        );
       }).catch((err) => {
         this.isConnected = false;
-        this.logger.warn(`Redis 7 (${host}:${port}) chưa khả dụng: ${err.message}. Hệ thống chuyển sang chế độ dự phòng.`);
+        this.logger.warn(`Redis 7 (${redisUrl || `${host}:${port}`}) chưa khả dụng: ${err.message}. Hệ thống chuyển sang chế độ dự phòng.`);
       });
 
-      this.client.on('error', (err) => {
+      this.client.on('error', () => {
         this.isConnected = false;
       });
 
@@ -56,13 +67,27 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client) {
       try {
         await this.client.quit();
-      } catch {}
+      } catch { }
       this.logger.log('Đã ngắt kết nối Redis 7.');
     }
   }
 
   getClient(): Redis | null {
     return this.client;
+  }
+
+  isRedisConnected(): boolean {
+    return this.isConnected;
+  }
+
+  async ping(): Promise<boolean> {
+    if (!this.client || !this.isConnected) return false;
+    try {
+      const res = await this.client.ping();
+      return res === 'PONG';
+    } catch {
+      return false;
+    }
   }
 
   private isReady(): boolean {
@@ -130,7 +155,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     try {
       const keys = seatIds.map((id) => `seat:lock:${showtimeId}:${id}`);
       await this.client!.del(...keys);
-    } catch {}
+    } catch { }
   }
 
   async releaseSeatLocksIfOwner(
@@ -165,7 +190,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
           this.client!.eval(luaScript, 1, `seat:lock:${showtimeId}:${id}`, ownerStr),
         ),
       );
-    } catch {}
+    } catch { }
   }
 
   async acquireUserCheckoutLock(userId: number, ttlSeconds = 5): Promise<boolean> {
@@ -198,7 +223,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (!this.isReady()) return;
     try {
       await this.client!.del(key);
-    } catch {}
+    } catch { }
   }
 
   async checkRateLimit(key: string, ttlSeconds: number): Promise<boolean> {
@@ -318,7 +343,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (!this.isReady()) return;
     try {
       await this.client!.del(`auth:fail:${norm}`, `auth:lock:${norm}`);
-    } catch {}
+    } catch { }
   }
 
   // ==========================================
@@ -331,7 +356,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (!this.isReady()) return;
     try {
       await this.client!.set(key, stamp, 'EX', ttl);
-    } catch {}
+    } catch { }
   }
 
   async getUserStamp(userId: number): Promise<string | null> {
@@ -356,7 +381,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (!this.isReady()) return;
     try {
       await this.client!.del(key);
-    } catch {}
+    } catch { }
   }
 
   // ==========================================
@@ -421,7 +446,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (!this.isReady()) return;
     try {
       await this.client!.del(key);
-    } catch {}
+    } catch { }
   }
 
   // ==========================================
@@ -485,6 +510,6 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       if (keys.length > 0) {
         await this.client!.del(...keys);
       }
-    } catch {}
+    } catch { }
   }
 }

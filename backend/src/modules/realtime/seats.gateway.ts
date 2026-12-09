@@ -15,10 +15,24 @@ export interface SeatStatusUpdatePayload {
   heldUntil?: string | null;
 }
 
+const wsOrigins = Array.from(
+  new Set(
+    [
+      process.env.FRONTEND_URL || 'http://localhost:5173',
+      ...(process.env.CORS_ORIGINS ? process.env.CORS_ORIGINS.split(',') : []),
+      'http://localhost:3000',
+      'http://localhost',
+      'http://localhost:8080',
+    ]
+      .map((s) => s.trim())
+      .filter(Boolean),
+  ),
+);
+
 @WebSocketGateway({
   namespace: '/seats',
   cors: {
-    origin: [process.env.FRONTEND_URL || 'http://localhost:5173', 'http://localhost:3000'],
+    origin: wsOrigins,
     credentials: true,
   },
 })

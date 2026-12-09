@@ -1,0 +1,17 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+**/node_modules
+**/dist
+backend/.test-dist
+backend/dist-seed
+.agents
+.kilo
+coverage
+*.log
+npm-debug.log*
+*.tsbuildinfo
+backend/uploads/*
+!backend/uploads/.gitkeep

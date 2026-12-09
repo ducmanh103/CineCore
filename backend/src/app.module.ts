@@ -22,6 +22,7 @@ import { PosShiftsModule } from './modules/pos-shifts/pos-shifts.module';
 import { ChatbotModule } from './modules/chatbot/chatbot.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { StorageModule } from './modules/storage/storage.module';
+import { HealthModule } from './modules/health/health.module';
 
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -54,6 +55,7 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
     ChatbotModule,
     AdminModule,
     StorageModule,
+    HealthModule,
   ],
   providers: [
     {

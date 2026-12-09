@@ -40,6 +40,15 @@ function computeEmailHash(email: string): string {
 }
 
 async function main() {
+  const ifEmpty = process.argv.includes('--if-empty');
+  if (ifEmpty) {
+    const existingUsers = await prisma.user.count();
+    if (existingUsers > 0) {
+      console.log(`⏭️  DB đã có dữ liệu (${existingUsers} users), bỏ qua auto-seed.`);
+      return;
+    }
+  }
+
   console.log('🌱 Bắt đầu gieo mầm dữ liệu chuẩn CineCore từ CinemaManagement_PostgreSQL.sql...');
 
   // 1. Roles
@@ -549,15 +558,6 @@ async function main() {
       });
 
       if (!room) {
-        room = await prisma.room.create({
-          data: {
-            theaterId: theater.id,
-            name: r.name,
-            screenType: r.screenType,
-            totalSeats: r.seatCount,
-          },
-        });
-
         // Tạo ma trận ghế chuẩn PL/pgSQL từ CinemaManagement_PostgreSQL.sql
         // s_count: 50 -> rows A..E, 10 cols
         //          40 -> rows A..E, 8 cols
@@ -565,21 +565,39 @@ async function main() {
         //          20 -> rows A..D, 5 cols
         let maxRowChar = 'E';
         let maxCols = 8;
+        let rowsCount = 5;
         if (r.seatCount === 50) {
           maxRowChar = 'E';
+          rowsCount = 5;
           maxCols = 10;
         } else if (r.seatCount === 40) {
           maxRowChar = 'E';
+          rowsCount = 5;
           maxCols = 8;
         } else if (r.seatCount === 30) {
           maxRowChar = 'E';
+          rowsCount = 5;
           maxCols = 6;
         } else {
           maxRowChar = 'D';
+          rowsCount = 4;
           maxCols = 5;
         }
 
+        room = await prisma.room.create({
+          data: {
+            theaterId: theater.id,
+            name: r.name,
+            screenType: r.screenType,
+            totalSeats: r.seatCount,
+            rowsCount,
+            colsCount: maxCols,
+            cleaningBufferMinutes: 20,
+          },
+        });
+
         const maxRowCode = maxRowChar.charCodeAt(0);
+        const aisleCol = maxCols >= 6 ? Math.floor(maxCols / 2) : -1;
         const seatsToCreate = [];
 
         for (let rCode = 'A'.charCodeAt(0); rCode <= maxRowCode; rCode++) {
@@ -592,6 +610,7 @@ async function main() {
               seatRow: rowChar,
               seatNumber: col,
               seatType: isVip ? SeatType.VIP : SeatType.STANDARD,
+              isAisleAfter: col === aisleCol,
             });
           }
         }
@@ -638,7 +657,7 @@ async function main() {
         });
         if (existing) continue;
 
-        const endTime = new Date(startTime.getTime() + movie.duration * 60 * 1000);
+        const endTime = new Date(startTime.getTime() + (movie.duration + 20) * 60 * 1000);
 
         await prisma.showtime.create({
           data: {

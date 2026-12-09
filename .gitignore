@@ -19,6 +19,10 @@ node_modules/
 # Build outputs
 dist/
 **/dist/
+.test-dist/
+**/.test-dist/
+dist-seed/
+**/dist-seed/
 build/
 **/build/
 out/
