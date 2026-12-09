@@ -106,13 +106,6 @@ enum MembershipTier {
   VVIP
 }
 
-enum TicketCategory {
-  ADULT
-  U22
-  CHILD
-  SENIOR
-}
-
 enum DayType {
   ALL
   WEEKDAY
@@ -319,6 +312,7 @@ model Theater {
   staffMembers     User[]                   @relation("TheaterStaff")
   posShifts        PosShift[]
   concessionStocks TheaterConcessionStock[]
+  pricingRules     PricingRule[]
   createdAt        DateTime                 @default(now()) @map("created_at")
   updatedAt        DateTime                 @updatedAt @map("updated_at")
 
@@ -442,7 +436,6 @@ model Ticket {
   paymentId      Int?           @map("payment_id")
   bookingCode    String         @map("booking_code")
   qrToken        String?        @unique @map("qr_token")
-  ticketCategory TicketCategory @default(ADULT) @map("ticket_category")
   price          Decimal        @db.Decimal(12, 2) @map("price")
   status         TicketStatus   @default(PENDING) @map("status")
   heldUntil      DateTime?    @map("held_until")
@@ -536,19 +529,21 @@ model NotificationLog {
 model PricingRule {
   id             Int                 @id @default(autoincrement()) @map("id")
   name           String              @map("name")
+  theaterId      Int?                @map("theater_id")
   screenType     String?             @map("screen_type")
   seatType       SeatType?           @map("seat_type")
   dayType        DayType             @default(ALL) @map("day_type")
   timeSlot       TimeSlot            @default(ALL) @map("time_slot")
-  ticketCategory TicketCategory      @default(ADULT) @map("ticket_category")
   adjustmentType PriceAdjustmentType @map("adjustment_type")
   amount         Decimal             @db.Decimal(12, 2) @map("amount")
   priority       Int                 @default(10) @map("priority")
   isActive       Boolean             @default(true) @map("is_active")
+  theater        Theater?            @relation(fields: [theaterId], references: [id], onDelete: SetNull)
   createdAt      DateTime            @default(now()) @map("created_at")
   updatedAt      DateTime            @updatedAt @map("updated_at")
 
   @@index([isActive, priority])
+  @@index([theaterId])
   @@map("pricing_rules")
 }
 

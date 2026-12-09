@@ -31,9 +31,28 @@ export class HttpExceptionFilter implements ExceptionFilter {
       } else {
         message = res;
       }
-    } else if (exception instanceof Error) {
-      this.logger.error(`Unhandled Exception: ${exception.message}`, exception.stack);
-      message = exception.message;
+    } else {
+      const prismaCode = (exception as any)?.code;
+      if (prismaCode === 'P2002') {
+        status = HttpStatus.CONFLICT;
+        errors = 'Conflict';
+        message = String((exception as any)?.message || '').includes('UQ_Ticket_Showtime_Seat')
+          ? 'Một hoặc nhiều ghế bạn chọn vừa có người khác giữ hoặc đặt trước. Vui lòng chọn ghế khác.'
+          : 'Dữ liệu bị trùng lặp với bản ghi đã tồn tại.';
+      } else if (prismaCode === 'P2025') {
+        status = HttpStatus.NOT_FOUND;
+        errors = 'Not Found';
+        message = 'Không tìm thấy bản ghi dữ liệu yêu cầu.';
+      } else if (prismaCode === 'P2003') {
+        status = HttpStatus.BAD_REQUEST;
+        errors = 'Bad Request';
+        message = 'Dữ liệu tham chiếu không tồn tại hoặc không hợp lệ.';
+      } else if (exception instanceof Error) {
+        this.logger.error(`Unhandled Exception: ${exception.message}`, exception.stack);
+        if (process.env.NODE_ENV !== 'production') {
+          message = exception.message;
+        }
+      }
     }
 
     response.status(status).json({

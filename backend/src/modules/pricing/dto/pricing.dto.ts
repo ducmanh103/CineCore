@@ -18,7 +18,6 @@ import {
   DayType,
   PriceAdjustmentType,
   SeatType,
-  TicketCategory,
   TimeSlot,
 } from '@prisma/client';
 
@@ -48,11 +47,6 @@ export class PricingQuoteDto {
   @IsInt({ each: true })
   seatIds?: number[];
 
-  @ApiPropertyOptional({ enum: TicketCategory, default: TicketCategory.ADULT })
-  @IsOptional()
-  @IsEnum(TicketCategory)
-  ticketCategory?: TicketCategory;
-
   @ApiPropertyOptional({ type: [QuoteConcessionItemDto] })
   @IsOptional()
   @IsArray()
@@ -74,6 +68,12 @@ export class CreatePricingRuleDto {
   @IsNotEmpty()
   name: string;
 
+  @ApiPropertyOptional({ example: 1, description: 'ID cụm rạp áp dụng (null = toàn hệ thống)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  theaterId?: number | null;
+
   @ApiPropertyOptional({ example: '2D' })
   @IsOptional()
   @IsString()
@@ -91,10 +91,6 @@ export class CreatePricingRuleDto {
   @ApiProperty({ enum: TimeSlot, default: TimeSlot.ALL })
   @IsEnum(TimeSlot)
   timeSlot: TimeSlot;
-
-  @ApiProperty({ enum: TicketCategory, default: TicketCategory.ADULT })
-  @IsEnum(TicketCategory)
-  ticketCategory: TicketCategory;
 
   @ApiProperty({ enum: PriceAdjustmentType })
   @IsEnum(PriceAdjustmentType)
@@ -123,6 +119,11 @@ export class UpdatePricingRuleDto {
   name?: string;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  theaterId?: number | null;
+
+  @IsOptional()
   @IsString()
   screenType?: string | null;
 
@@ -137,10 +138,6 @@ export class UpdatePricingRuleDto {
   @IsOptional()
   @IsEnum(TimeSlot)
   timeSlot?: TimeSlot;
-
-  @IsOptional()
-  @IsEnum(TicketCategory)
-  ticketCategory?: TicketCategory;
 
   @IsOptional()
   @IsEnum(PriceAdjustmentType)

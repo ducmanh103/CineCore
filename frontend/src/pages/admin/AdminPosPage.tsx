@@ -12,7 +12,6 @@ import {
   Showtime,
   Seat,
   Theater,
-  TicketCategory,
   ConcessionItem,
   PricingQuoteResponse,
 } from '../../types';
@@ -55,7 +54,6 @@ export const AdminPosPage: React.FC = () => {
   const [loadingShowtimes, setLoadingShowtimes] = useState(true);
   const [loadingSeats, setLoadingSeats] = useState(false);
 
-  const [ticketCategory, setTicketCategory] = useState<TicketCategory>('ADULT');
   const [concessions, setConcessions] = useState<ConcessionItem[]>([]);
   const [concessionQty, setConcessionQty] = useState<Record<number, number>>({});
   const [quote, setQuote] = useState<PricingQuoteResponse | null>(null);
@@ -161,29 +159,41 @@ export const AdminPosPage: React.FC = () => {
       { replace: true },
     );
 
-    const socket = io('/seats', {
-      transports: ['websocket', 'polling'],
-      withCredentials: true,
-    });
-    socket.on('connect', () => {
-      socket.emit('joinShowtime', { showtimeId: selectedShowtimeId });
-    });
-    socket.on('seatsUpdated', (payload: any) => {
-      if (Number(payload?.showtimeId) !== selectedShowtimeId || !Array.isArray(payload.updates)) {
-        return;
-      }
-      const map = new Map<number, any>(payload.updates.map((u: any) => [u.seatId, u]));
-      setSeats((prev) =>
-        prev.map((s) => {
-          const upd = map.get(s.id);
-          return upd ? { ...s, status: upd.status, heldUntil: upd.heldUntil ?? null } : s;
-        }),
-      );
-    });
+    let disposed = false;
+    let socket: ReturnType<typeof io> | null = null;
+    const connectTimer = window.setTimeout(() => {
+      if (disposed) return;
+      socket = io('/seats', {
+        transports: ['polling', 'websocket'],
+        withCredentials: true,
+      });
+      socket.on('connect', () => {
+        socket?.emit('joinShowtime', { showtimeId: selectedShowtimeId });
+      });
+      socket.on('seatsUpdated', (payload: any) => {
+        if (Number(payload?.showtimeId) !== selectedShowtimeId || !Array.isArray(payload.updates)) {
+          return;
+        }
+        const map = new Map<number, any>(payload.updates.map((u: any) => [u.seatId, u]));
+        setSeats((prev) =>
+          prev.map((s) => {
+            const upd = map.get(s.id);
+            return upd ? { ...s, status: upd.status, heldUntil: upd.heldUntil ?? null } : s;
+          }),
+        );
+      });
+    }, 50);
 
     return () => {
-      socket.emit('leaveShowtime', { showtimeId: selectedShowtimeId });
-      socket.disconnect();
+      disposed = true;
+      window.clearTimeout(connectTimer);
+      if (socket) {
+        if (socket.connected) {
+          socket.emit('leaveShowtime', { showtimeId: selectedShowtimeId });
+        }
+        socket.removeAllListeners();
+        socket.disconnect();
+      }
     };
   }, [selectedShowtimeId, loadSeats, setSearchParams]);
 
@@ -202,7 +212,6 @@ export const AdminPosPage: React.FC = () => {
       .post<any, PricingQuoteResponse>('/pricing/quote', {
         showtimeId: selectedShowtimeId,
         seatIds: selectedSeats.map((s) => s.id),
-        ticketCategory,
         concessions: selectedConcessionsPayload,
       })
       .then((res) => {
@@ -212,7 +221,7 @@ export const AdminPosPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [selectedShowtimeId, selectedSeats, ticketCategory, selectedConcessionsPayload]);
+  }, [selectedShowtimeId, selectedSeats, selectedConcessionsPayload]);
 
   const handlePosCheckout = async () => {
     if (!selectedShowtimeId || selectedSeats.length === 0) {
@@ -226,7 +235,6 @@ export const AdminPosPage: React.FC = () => {
         showtimeId: selectedShowtimeId,
         seatIds: selectedSeats.map((s) => s.id),
         paymentMethod,
-        ticketCategory,
         concessions: selectedConcessionsPayload,
         customerEmail: customerEmail.trim() || undefined,
         customerName: customerName.trim() || undefined,
@@ -386,14 +394,15 @@ export const AdminPosPage: React.FC = () => {
           >
             {showtimes.map((st) => (
               <option key={st.id} value={st.id}>
-                {st.movie?.title} — {st.room?.theater?.name} ({st.room?.name}) •{' '}
+                {st.movie?.title} — {st.room?.theater?.name} ({st.room?.name} •{' '}
+                {st.room?.screenType || '2D Digital'}) •{' '}
                 {new Date(st.startTime).toLocaleString('vi-VN', {
                   hour: '2-digit',
                   minute: '2-digit',
                   day: '2-digit',
                   month: '2-digit',
                 })}{' '}
-                • {Number(st.price).toLocaleString('vi-VN')}đ
+                • {Number(st.effectivePrice ?? st.price).toLocaleString('vi-VN')}đ
               </option>
             ))}
           </select>
@@ -491,23 +500,6 @@ export const AdminPosPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="pos-category" className="text-xs font-bold text-[#8B9BB4] block">
-              Đối tượng vé
-            </label>
-            <select
-              id="pos-category"
-              value={ticketCategory}
-              onChange={(e) => setTicketCategory(e.target.value as TicketCategory)}
-              className="w-full h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white focus:outline-none focus:border-[#FF575F]"
-            >
-              <option value="ADULT">Người lớn (ADULT)</option>
-              <option value="U22">HSSV / U22 (Kiểm tra thẻ)</option>
-              <option value="CHILD">Trẻ em (-20.000đ)</option>
-              <option value="SENIOR">Người cao tuổi (-20.000đ)</option>
-            </select>
-          </div>
-
           <div className="p-3.5 rounded-xl bg-[#0E121A] border border-white/10 space-y-1.5 text-xs">
             <div className="flex justify-between">
               <span className="text-[#8B9BB4]">Ghế đã chọn:</span>
@@ -570,6 +562,32 @@ export const AdminPosPage: React.FC = () => {
             </div>
           </div>
 
+          {paymentMethod === 'VIETQR' && selectedSeats.length > 0 && (
+            <div className="p-3.5 rounded-xl bg-[#0E121A] border border-white/12 flex flex-col sm:flex-row items-center sm:items-start gap-3.5 text-center sm:text-left">
+              <div className="p-1.5 rounded-lg bg-white shrink-0">
+                <QrCodeSvg
+                  value={`VIETQR|CINECORE|ST${selectedShowtimeId}|${selectedSeats
+                    .map((s) => `${s.seatRow}${s.seatNumber}`)
+                    .join('-')}|${finalDisplayTotal}VND`}
+                  size={116}
+                />
+              </div>
+              <div className="min-w-0 space-y-1 text-xs">
+                <div className="font-semibold text-white">Mã VietQR thanh toán tại quầy</div>
+                <div className="font-mono font-bold text-sm text-[#FF575F]">
+                  {finalDisplayTotal.toLocaleString('vi-VN')}đ
+                </div>
+                <div className="text-[11px] text-[#8B9BB4] break-words">
+                  Nội dung:{' '}
+                  <span className="font-mono text-slate-200">
+                    CINECORE ST{selectedShowtimeId}{' '}
+                    {selectedSeats.map((s) => `${s.seatRow}${s.seatNumber}`).join(' ')}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="space-y-3">
             <div>
               <label htmlFor="pos-name" className="text-xs font-bold text-[#8B9BB4] block mb-1">
@@ -610,7 +628,11 @@ export const AdminPosPage: React.FC = () => {
             onClick={handlePosCheckout}
             className="btn-ncc-primary w-full h-11 rounded-full text-sm font-bold disabled:opacity-45 cursor-pointer"
           >
-            {submitting ? 'Đang xuất vé...' : 'Thu tiền & Xuất vé POS'}
+            {submitting
+              ? 'Đang xuất vé...'
+              : paymentMethod === 'VIETQR'
+                ? 'Xác nhận đã nhận VietQR & Xuất vé'
+                : 'Thu tiền & Xuất vé POS'}
           </button>
         </div>
       </div>

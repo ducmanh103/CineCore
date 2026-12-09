@@ -4,10 +4,10 @@ import {
   PricingRuleItem,
   HolidayItem,
   Showtime,
+  Theater,
   PricingQuoteResponse,
   DayType,
   TimeSlot,
-  TicketCategory,
 } from '../../types';
 import { toast, useUiStore } from '../../store/uiStore';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -18,16 +18,17 @@ export const AdminPricingPage: React.FC = () => {
   const [rules, setRules] = useState<PricingRuleItem[]>([]);
   const [holidays, setHolidays] = useState<HolidayItem[]>([]);
   const [showtimes, setShowtimes] = useState<Showtime[]>([]);
+  const [theaters, setTheaters] = useState<Theater[]>([]);
   const [loading, setLoading] = useState(true);
   const { confirm } = useUiStore();
 
   const [newRule, setNewRule] = useState({
     name: '',
+    theaterId: '',
     screenType: '',
     seatType: '' as '' | 'STANDARD' | 'VIP' | 'COUPLE',
     dayType: 'ALL' as DayType,
     timeSlot: 'ALL' as TimeSlot,
-    ticketCategory: 'ADULT' as TicketCategory,
     adjustmentType: 'SURCHARGE' as 'FIXED_PRICE' | 'SURCHARGE',
     amount: 15000,
     priority: 20,
@@ -39,21 +40,22 @@ export const AdminPricingPage: React.FC = () => {
   });
 
   const [simShowtimeId, setSimShowtimeId] = useState<number>(1);
-  const [simCategory, setSimCategory] = useState<TicketCategory>('ADULT');
   const [simQuote, setSimQuote] = useState<PricingQuoteResponse | null>(null);
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [r, h, st] = await Promise.all([
+      const [r, h, st, th] = await Promise.all([
         api.get<any, PricingRuleItem[]>('/pricing/rules'),
         api.get<any, HolidayItem[]>('/pricing/holidays'),
         api.get<any, Showtime[]>('/showtimes'),
+        api.get<any, Theater[]>('/theaters'),
       ]);
       setRules(Array.isArray(r) ? r : []);
       setHolidays(Array.isArray(h) ? h : []);
       const stList = Array.isArray(st) ? st : [];
       setShowtimes(stList);
+      setTheaters(Array.isArray(th) ? th : []);
       if (stList.length > 0) setSimShowtimeId(stList[0].id);
     } catch (err: any) {
       toast.error('Không thể tải bảng giá động', err.message);
@@ -85,11 +87,12 @@ export const AdminPricingPage: React.FC = () => {
     try {
       await api.post('/pricing/rules', {
         ...newRule,
+        theaterId: newRule.theaterId ? Number(newRule.theaterId) : null,
         screenType: newRule.screenType.trim() || null,
         seatType: newRule.seatType || null,
       });
       toast.success('Đã thêm quy tắc giá mới');
-      setNewRule((p) => ({ ...p, name: '' }));
+      setNewRule((p) => ({ ...p, name: '', theaterId: '' }));
       fetchAll();
     } catch (err: any) {
       toast.error('Không thể tạo quy tắc', err.message);
@@ -140,7 +143,6 @@ export const AdminPricingPage: React.FC = () => {
       const res = await api.post<any, PricingQuoteResponse>('/pricing/quote', {
         showtimeId: simShowtimeId,
         seatIds: [1],
-        ticketCategory: simCategory,
       });
       setSimQuote(res);
     } catch (err: any) {
@@ -197,22 +199,12 @@ export const AdminPricingPage: React.FC = () => {
           >
             {showtimes.map((st) => (
               <option key={st.id} value={st.id}>
-                {st.movie?.title} • {st.room?.screenType} •{' '}
+                {st.movie?.title} • {st.room?.theater?.name || 'CineCore'} •{' '}
+                {st.room?.screenType} •{' '}
                 {new Date(st.startTime).toLocaleString('vi-VN')} (Gốc:{' '}
                 {Number(st.price).toLocaleString('vi-VN')}đ)
               </option>
             ))}
-          </select>
-
-          <select
-            value={simCategory}
-            onChange={(e) => setSimCategory(e.target.value as TicketCategory)}
-            className="w-full sm:w-auto h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white"
-          >
-            <option value="ADULT">ADULT</option>
-            <option value="U22">U22</option>
-            <option value="CHILD">CHILD</option>
-            <option value="SENIOR">SENIOR</option>
           </select>
 
           <button
@@ -224,13 +216,35 @@ export const AdminPricingPage: React.FC = () => {
           </button>
 
           {simQuote && (
-            <div className="text-xs text-white font-semibold">
-              Kết quả:{' '}
-              <strong className="font-mono text-base text-amber-300">
-                {simQuote.standardUnitPrice.toLocaleString('vi-VN')}đ
-              </strong>{' '}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white font-semibold">
+              <span>
+                Thường:{' '}
+                <strong className="font-mono text-sm text-amber-300">
+                  {(simQuote.seatTypePrices?.STANDARD ?? simQuote.standardUnitPrice).toLocaleString(
+                    'vi-VN',
+                  )}
+                  đ
+                </strong>
+              </span>
+              {simQuote.seatTypePrices && (
+                <>
+                  <span>
+                    VIP:{' '}
+                    <strong className="font-mono text-sm text-orange-300">
+                      {simQuote.seatTypePrices.VIP.toLocaleString('vi-VN')}đ
+                    </strong>
+                  </span>
+                  <span>
+                    Đôi:{' '}
+                    <strong className="font-mono text-sm text-pink-300">
+                      {simQuote.seatTypePrices.COUPLE.toLocaleString('vi-VN')}đ
+                    </strong>
+                  </span>
+                </>
+              )}
               <span className="text-slate-300">
-                ({simQuote.dayType} / {simQuote.timeSlot})
+                ({simQuote.theaterName ? `${simQuote.theaterName} • ` : ''}
+                {simQuote.screenType} • {simQuote.dayType})
               </span>
             </div>
           )}
@@ -248,14 +262,27 @@ export const AdminPricingPage: React.FC = () => {
           >
             <input
               type="text"
-              placeholder="Tên quy tắc (VD: Phụ thu suất tối)"
+              placeholder="Tên quy tắc (VD: Phụ thu phòng IMAX)"
               value={newRule.name}
               onChange={(e) => setNewRule((p) => ({ ...p, name: e.target.value }))}
-              className="lg:col-span-2 h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white"
+              className="sm:col-span-2 lg:col-span-2 h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white"
             />
+            <select
+              value={newRule.theaterId}
+              onChange={(e) => setNewRule((p) => ({ ...p, theaterId: e.target.value }))}
+              aria-label="Cụm rạp áp dụng"
+              className="h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white"
+            >
+              <option value="">Toàn hệ thống</option>
+              {theaters.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.city})
+                </option>
+              ))}
+            </select>
             <input
               type="text"
-              placeholder="Loại phòng (2D / IMAX / trống=All)"
+              placeholder="Loại phòng (2D / 3D / IMAX / 4DX / Gold Class / trống=All)"
               value={newRule.screenType}
               onChange={(e) => setNewRule((p) => ({ ...p, screenType: e.target.value }))}
               className="h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white"
@@ -292,18 +319,6 @@ export const AdminPricingPage: React.FC = () => {
               <option value="AFTERNOON">Chiều (12h-17h)</option>
               <option value="EVENING">Tối (17h-22h)</option>
               <option value="LATE_NIGHT">Khuya (&gt;=22h)</option>
-            </select>
-            <select
-              value={newRule.ticketCategory}
-              onChange={(e) =>
-                setNewRule((p) => ({ ...p, ticketCategory: e.target.value as TicketCategory }))
-              }
-              className="h-10 px-3 rounded-xl bg-[#0B0D13] border border-white/15 text-xs text-white"
-            >
-              <option value="ADULT">ADULT</option>
-              <option value="U22">U22</option>
-              <option value="CHILD">CHILD</option>
-              <option value="SENIOR">SENIOR</option>
             </select>
             <select
               value={newRule.adjustmentType}
@@ -350,11 +365,11 @@ export const AdminPricingPage: React.FC = () => {
                     <td className="px-4 py-3 font-bold text-white">{r.name}</td>
                     <td className="px-4 py-3 font-mono text-[11px] text-slate-300">
                       {[
+                        r.theater?.name || 'Toàn hệ thống',
                         r.screenType || 'AllScreen',
                         r.seatType || 'AllSeat',
                         r.dayType,
                         r.timeSlot,
-                        r.ticketCategory,
                       ].join(' • ')}
                     </td>
                     <td className="px-4 py-3">

@@ -3,6 +3,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   NotFoundException,
   Optional,
   Logger,
@@ -42,10 +44,10 @@ import {
   PaymentMethod,
   PaymentStatus,
   RefundStatus,
+  RoleName,
   SeatStatus,
   SeatType,
   ShowtimeStatus,
-  TicketCategory,
   TicketStatus,
 } from '@prisma/client';
 
@@ -91,6 +93,30 @@ export class BookingsService {
     return raw;
   }
 
+  private getPendingRateLimitConfig(): { maxRequests: number; windowSeconds: number } {
+    const maxRaw = Number(this.configService?.get('BOOKING_PENDING_MAX_PER_WINDOW') || 5);
+    const winRaw = Number(this.configService?.get('BOOKING_PENDING_WINDOW_SECONDS') || 900);
+    return {
+      maxRequests: Number.isFinite(maxRaw) && maxRaw >= 1 ? maxRaw : 5,
+      windowSeconds: Number.isFinite(winRaw) && winRaw >= 10 ? winRaw : 900,
+    };
+  }
+
+  private async enforcePendingRateLimit(userId: number): Promise<void> {
+    const { maxRequests, windowSeconds } = this.getPendingRateLimitConfig();
+    const rl = await this.redis.consumeSlidingRateLimit(
+      `booking:pending:rl:${userId}`,
+      maxRequests,
+      windowSeconds,
+    );
+    if (!rl.allowed) {
+      throw new HttpException(
+        'Bạn đã thao tác giữ chỗ quá nhiều lần liên tiếp. Vui lòng thử lại sau ít phút.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
   private getSeatSurcharge(seatType: SeatType | string): number {
     if (seatType === SeatType.VIP || seatType === 'VIP') return 15000;
     if (seatType === SeatType.COUPLE || seatType === 'COUPLE') return 30000;
@@ -99,10 +125,10 @@ export class BookingsService {
 
   private async computeSeatUnitPrice(params: {
     basePrice: number;
+    theaterId?: number | null;
     screenType: string;
     startTime: Date | string;
     seatType: SeatType | string;
-    ticketCategory: TicketCategory;
   }): Promise<number> {
     if (this.pricingService) {
       const calc = await this.pricingService.calculateSeatPrice(params);
@@ -125,7 +151,7 @@ export class BookingsService {
           seatNumber: num,
           seatType: isVip ? SeatType.VIP : SeatType.STANDARD,
           status: SeatStatus.ACTIVE,
-          isAisleAfter: num === 4,
+          isAisleAfter: false,
           coupleGroupId: null,
           showtimeId,
         });
@@ -632,7 +658,6 @@ export class BookingsService {
    */
   async createBooking(userId: number, dto: CreateBookingDto, reqMeta?: RequestMeta) {
     const { showtimeId, seatIds, paymentMethod } = dto;
-    const ticketCategory = dto.ticketCategory || TicketCategory.ADULT;
     const requestedPoints = Math.floor(Number(dto.usePoints) || 0);
     const uniqueSeatIds = Array.from(new Set(seatIds.map(Number)));
 
@@ -746,10 +771,10 @@ export class BookingsService {
           const seatInfo = roomSeats.find((s) => s.id === seatId)!;
           const seatPrice = await this.computeSeatUnitPrice({
             basePrice,
+            theaterId: st.room.theater.id,
             screenType: st.room.screenType,
             startTime: st.startTime,
             seatType: seatInfo.seatType,
-            ticketCategory,
           });
           seatPricesMap.set(seatId, seatPrice);
           ticketSubtotal += seatPrice;
@@ -779,6 +804,8 @@ export class BookingsService {
             );
           }
         }
+
+        await this.enforcePendingRateLimit(userId);
 
         // 1 User = 1 Đơn Pending: Tự động hủy đơn cũ trước khi khóa ghế mới
         const autoCancelledPreviousCount = await this.cancelUserPendingOrders(userId);
@@ -839,7 +866,6 @@ export class BookingsService {
               paymentId,
               bookingCode,
               qrToken,
-              ticketCategory,
               price: seatPrice,
               status: TicketStatus.PENDING,
               heldUntil,
@@ -934,7 +960,6 @@ export class BookingsService {
             details: {
               showtimeId,
               seatIds: uniqueSeatIds,
-              ticketCategory,
               concessionsCount: orderConcessionItems.length,
               pointsUsed,
               paymentMethod,
@@ -1075,10 +1100,10 @@ export class BookingsService {
         const node = seatNodes.find((s) => s.id === seatId)!;
         const seatPrice = await this.computeSeatUnitPrice({
           basePrice,
+          theaterId: showtime.room.theaterId,
           screenType: showtime.room.screenType,
           startTime: showtime.startTime,
           seatType: node.seatType,
-          ticketCategory,
         });
         seatPricesMap.set(seatId, seatPrice);
         ticketSubtotal += seatPrice;
@@ -1108,6 +1133,8 @@ export class BookingsService {
           );
         }
       }
+
+      await this.enforcePendingRateLimit(userId);
 
       // Ràng buộc 1 User = 1 Đơn Pending: Tự động hủy đơn PENDING cũ của user
       const autoCancelledPreviousCount = await this.cancelUserPendingOrders(userId);
@@ -1168,7 +1195,6 @@ export class BookingsService {
               seatId: seat.id,
               userId,
               bookingCode,
-              ticketCategory,
               price: seatPrice,
               status: TicketStatus.PENDING,
               heldUntil,
@@ -1303,7 +1329,6 @@ export class BookingsService {
           details: {
             showtimeId,
             seatIds: uniqueSeatIds,
-            ticketCategory,
             concessionsCount: concessionLines.length,
             pointsUsed: bookingResult.pointsUsed,
             paymentMethod,
@@ -1344,7 +1369,6 @@ export class BookingsService {
     const staffId = typeof staffOrId === 'number' ? staffOrId : staffOrId.id;
     const staffActor = typeof staffOrId === 'object' ? staffOrId : undefined;
     const { showtimeId, seatIds, paymentMethod, customerEmail, customerName } = dto;
-    const ticketCategory = dto.ticketCategory || TicketCategory.ADULT;
     const uniqueSeatIds = Array.from(new Set(seatIds.map(Number)));
 
     const allowedPosMethods: PaymentMethod[] = [
@@ -1424,10 +1448,10 @@ export class BookingsService {
           if (!seatInfo) throw new BadRequestException('Ghế không hợp lệ.');
           const seatPrice = await this.computeSeatUnitPrice({
             basePrice,
+            theaterId: st.room.theater.id,
             screenType: st.room.screenType,
             startTime: st.startTime,
             seatType: seatInfo.seatType,
-            ticketCategory,
           });
           ticketSubtotal += seatPrice;
           const ticketId = this.fallbackTickets.length + 1;
@@ -1442,7 +1466,6 @@ export class BookingsService {
             paymentId,
             bookingCode,
             qrToken,
-            ticketCategory,
             price: seatPrice,
             status: TicketStatus.BOOKED,
             heldUntil: null,
@@ -1550,7 +1573,6 @@ export class BookingsService {
           details: {
             showtimeId,
             seatIds: uniqueSeatIds,
-            ticketCategory,
             concessionsCount: orderConcessionItems.length,
             paymentMethod,
             bypassedOrphanSeatRule: true,
@@ -1670,10 +1692,10 @@ export class BookingsService {
         for (const seat of seats) {
           const seatPrice = await this.computeSeatUnitPrice({
             basePrice,
+            theaterId: showtime.room.theaterId,
             screenType: showtime.room.screenType,
             startTime: showtime.startTime,
             seatType: seat.seatType,
-            ticketCategory,
           });
           ticketSubtotal += seatPrice;
           ticketCreateData.push({
@@ -1681,7 +1703,6 @@ export class BookingsService {
             seatId: seat.id,
             userId: staffId,
             bookingCode,
-            ticketCategory,
             price: seatPrice,
             status: TicketStatus.BOOKED,
             heldUntil: null,
@@ -1800,7 +1821,6 @@ export class BookingsService {
         details: {
           showtimeId,
           seatIds: uniqueSeatIds,
-          ticketCategory,
           concessionsCount: concessionLines.length,
           paymentMethod,
           bypassedOrphanSeatRule: true,
@@ -2157,7 +2177,10 @@ export class BookingsService {
   /**
    * Xác minh mã QR hoặc mã đặt vé trước khi cho vào phòng chiếu
    */
-  async verifyQrTicket(params: { qrToken?: string; bookingCode?: string; ticketId?: number }) {
+  async verifyQrTicket(
+    params: { qrToken?: string; bookingCode?: string; ticketId?: number },
+    staffActor?: AuthenticatedUser,
+  ) {
     let targetTicketId = params.ticketId ? Number(params.ticketId) : undefined;
     let targetBookingCode = params.bookingCode?.trim();
 
@@ -2239,6 +2262,16 @@ export class BookingsService {
     } else if (now.getTime() < startTime.getTime() - 60 * 60 * 1000) {
       checkInState = 'TOO_EARLY';
       message = 'Chưa đến khung giờ mở cửa soát vé (chỉ mở trước giờ chiếu 60 phút).';
+    }
+
+    if (
+      staffActor &&
+      staffActor.role !== RoleName.ADMIN &&
+      staffActor.theaterId &&
+      ticket.showtime?.room?.theater?.id !== staffActor.theaterId
+    ) {
+      checkInState = 'WRONG_THEATER';
+      message = 'Vé này thuộc cụm rạp khác, không thể soát vé tại rạp hiện tại.';
     }
 
     return {

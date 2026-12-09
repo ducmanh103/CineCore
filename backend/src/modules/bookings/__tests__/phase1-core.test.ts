@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as crypto from 'crypto';
-import { ForbiddenException, BadRequestException } from '@nestjs/common';
+import { ForbiddenException, BadRequestException, HttpException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PaymentMethod, TicketStatus } from '@prisma/client';
 import { QrTokenService } from '../qr-token.service';
@@ -276,7 +276,10 @@ describe('Phase 1 Core Flows: QR HMAC, Checkout TTL, 1-Pending, POS Bypass, VNPa
     delete badAmountParams.vnp_SecureHash;
     const badSignData = Object.keys(badAmountParams)
       .sort()
-      .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(badAmountParams[k])}`)
+      .map(
+        (k) =>
+          `${encodeURIComponent(k)}=${encodeURIComponent(badAmountParams[k]).replace(/%20/g, '+')}`,
+      )
       .join('&');
     badAmountParams.vnp_SecureHash = crypto
       .createHmac('sha512', 'TEST_VNPAY_SECRET_2026')
@@ -340,5 +343,82 @@ describe('Phase 1 Core Flows: QR HMAC, Checkout TTL, 1-Pending, POS Bypass, VNPa
     assert.equal(order.status, 'EXPIRED');
     const tickets = await bookingsService.getUserTickets(40);
     assert.ok(tickets.every((t) => t.status === TicketStatus.EXPIRED));
+  });
+
+  it('Chống spam giữ chỗ Pending: vượt quá 5 lần/15 phút bị chặn HTTP 429', async () => {
+    const { bookingsService } = createTestContext();
+    const spamUserId = 77;
+    const seatPairs: [number, number][] = [
+      [1, 2],
+      [9, 10],
+      [17, 18],
+      [25, 26],
+      [33, 34],
+    ];
+
+    for (const pair of seatPairs) {
+      await bookingsService.createBooking(spamUserId, {
+        showtimeId: 1,
+        seatIds: pair,
+        paymentMethod: PaymentMethod.VNPAY,
+      });
+    }
+
+    await assert.rejects(
+      () =>
+        bookingsService.createBooking(spamUserId, {
+          showtimeId: 1,
+          seatIds: [3, 4],
+          paymentMethod: PaymentMethod.VNPAY,
+        }),
+      (err: any) => err instanceof HttpException && err.getStatus() === 429,
+    );
+  });
+
+  it('VNPAY_GATEWAY chuẩn hóa IPv4 từ ::1, mã hóa dấu cách thành + và verifyVnpaySignature khớp', async () => {
+    const config = new ConfigService({
+      BOOKING_HOLD_TTL_SECONDS: '360',
+      QR_SIGNING_SECRET: 'test_qr_secret_cinecore_2026',
+      VNPAY_TMN_CODE: 'TESTTMN1',
+      VNPAY_HASH_SECRET: 'TEST_VNPAY_SECRET_2026',
+      VNPAY_URL: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
+      VNPAY_RETURN_URL: 'http://localhost:5173/booking/vnpay-return',
+    });
+    const prismaMock: any = { isConnected: () => false };
+    const redis = new RedisService(config);
+    const qrTokenService = new QrTokenService(config);
+    const bookingsService = new BookingsService(
+      prismaMock,
+      redis,
+      qrTokenService,
+      new SeatValidationService(),
+      config,
+    );
+    const paymentsService = new PaymentsService(
+      config,
+      prismaMock,
+      redis,
+      bookingsService,
+      qrTokenService,
+    );
+
+    const booking = await bookingsService.createBooking(88, {
+      showtimeId: 1,
+      seatIds: [1, 2],
+      paymentMethod: PaymentMethod.VNPAY,
+    });
+    const { paymentUrl, mode } = await paymentsService.createVnpayUrl(booking.bookingCode, '::1');
+    assert.equal(mode, 'VNPAY_GATEWAY');
+    assert.ok(paymentUrl.includes('vnp_OrderInfo=Thanh+toan+ve+xem+phim+ma+'));
+    assert.ok(!paymentUrl.includes('%20'));
+
+    const parsed = new URL(paymentUrl);
+    assert.equal(parsed.searchParams.get('vnp_IpAddr'), '127.0.0.1');
+
+    const decodedQuery: Record<string, string> = {};
+    parsed.searchParams.forEach((v, k) => {
+      decodedQuery[k] = v;
+    });
+    assert.equal(paymentsService.verifyVnpaySignature(decodedQuery, 'TEST_VNPAY_SECRET_2026'), true);
   });
 });

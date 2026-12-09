@@ -34,6 +34,14 @@ export interface SeatValidationResult {
 }
 
 /**
+ * Mặc định tất cả các ghế trong hàng xếp liền kề nhau không chèn lối đi cắt ngang.
+ * Chỉ tách segment theo lối đi nếu quản trị viên cấu hình tường minh `isAisleAfter = true`.
+ */
+export function getDefaultAisleAfterIndices(_rowLength: number): Set<number> {
+  return new Set();
+}
+
+/**
  * Thuật toán kiểm tra 3 quy tắc ghế lẻ chuẩn CGV / Lotte:
  * 1. Cấm để trống 1 ghế sát biên (biên tường hoặc sát lối đi / ghế hỏng).
  * 2. Cấm để trống 1 ghế ở giữa (giữa 2 ghế đã bán hoặc giữa ghế vừa chọn).
@@ -95,10 +103,9 @@ export function validateOrphanSeats(
   for (const [, rawRowSeats] of rowsMap) {
     const rowSeats = [...rawRowSeats].sort((a, b) => a.seatNumber - b.seatNumber);
     const hasExplicitAisle = rowSeats.some((s) => Boolean(s.isAisleAfter));
-    const defaultAisleAfterIdx =
-      !hasExplicitAisle && rowSeats.length >= 6
-        ? Math.floor(rowSeats.length / 2) - 1
-        : -1;
+    const defaultAisleAfterIndices = hasExplicitAisle
+      ? new Set<number>()
+      : getDefaultAisleAfterIndices(rowSeats.length);
 
     // Cắt thành các segment liên tục ngăn bởi ghế bảo trì, khe hở số ghế, lối đi, hoặc ghế đôi
     const segments: SeatValidationNode[][] = [];
@@ -122,7 +129,7 @@ export function validateOrphanSeats(
         const prevIdx = idx - 1;
         const hasNumberGap = seat.seatNumber - prev.seatNumber > 1;
         const hasAisleSplit =
-          Boolean(prev.isAisleAfter) || prevIdx === defaultAisleAfterIdx;
+          Boolean(prev.isAisleAfter) || defaultAisleAfterIndices.has(prevIdx);
         const changesCoupleType =
           (prev.seatType === 'COUPLE') !== (seat.seatType === 'COUPLE');
 
@@ -158,8 +165,9 @@ export function validateOrphanSeats(
         (s, i) => preOccupied[i] || selectedSet.has(s.id),
       );
 
-      // Quy tắc 3: Xác định các khe trống có độ dài ĐÚNG BẰNG 2 ghế kẹp sẵn trước khi chọn
+      // Quy tắc 3: Xác định các khe trống có độ dài ĐÚNG BẰNG 2 hoặc 3 ghế kẹp sẵn trước khi chọn
       const inPreTwoSeatGap = new Array<boolean>(n).fill(false);
+      const inPreThreeGapForPair = new Array<boolean>(n).fill(false);
       let ptr = 0;
       while (ptr < n) {
         if (preOccupied[ptr]) {
@@ -174,6 +182,16 @@ export function validateOrphanSeats(
         if (runLen === 2) {
           inPreTwoSeatGap[ptr] = true;
           inPreTwoSeatGap[end] = true;
+        } else if (runLen === 3) {
+          // Ngoại lệ khe 3 ghế cho cặp đôi (chọn 2 ghế liền nhau, chỉ để trống 1 ghế đầu hoặc cuối khe)
+          const sel0 = selectedSet.has(seg[ptr].id);
+          const sel1 = selectedSet.has(seg[ptr + 1].id);
+          const sel2 = selectedSet.has(seg[end].id);
+          if (sel0 && sel1 && !sel2) {
+            inPreThreeGapForPair[end] = true;
+          } else if (!sel0 && sel1 && sel2) {
+            inPreThreeGapForPair[ptr] = true;
+          }
         }
         ptr = end + 1;
       }
@@ -194,8 +212,8 @@ export function validateOrphanSeats(
 
         if (!touchesSelection) continue;
 
-        // Quy tắc 3: Mở ngoại lệ cho khe 2 ghế kẹp sẵn
-        if (inPreTwoSeatGap[i]) continue;
+        // Quy tắc 3 & Ngoại lệ khe 3 ghế cho cặp đôi
+        if (inPreTwoSeatGap[i] || inPreThreeGapForPair[i]) continue;
 
         const seat = seg[i];
         const label = `${seat.seatRow}${seat.seatNumber}`;

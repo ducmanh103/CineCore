@@ -120,10 +120,10 @@ export const LoginPage: React.FC = () => {
           <div className="relative z-10 p-4 rounded-2xl bg-white/[0.06] border border-white/10 space-y-1.5 text-xs">
             <div className="flex items-center gap-1.5 font-bold text-[#FF7A63]">
               <Ticket className="w-4 h-4" aria-hidden="true" />
-              <span>Đặc quyền thành viên & Thẻ U22</span>
+              <span>Vé điện tử QR & Tích điểm thành viên</span>
             </div>
             <p className="text-[11px] text-white/75 leading-relaxed">
-              Đồng giá vé 2D chỉ từ 55.000đ từ Thứ 2 đến Thứ 6 cùng nhiều ưu đãi combo bắp nước hàng tuần.
+              Chọn ghế trực tiếp theo sơ đồ phòng chiếu, thanh toán VNPay và nhận mã QR vé tự động qua email.
             </p>
           </div>
         </div>

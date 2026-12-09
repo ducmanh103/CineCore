@@ -1,24 +1,34 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Seat } from '../../types';
 import { useBookingStore } from '../../store/bookingStore';
-import { toast } from '../../store/uiStore';
-import { ZoomIn, ZoomOut, X, Wrench } from 'lucide-react';
+import { getDefaultAisleAfterIndices } from '../../utils/seatValidation';
 
 interface SeatMatrixProps {
   seats: Seat[];
   orphanSeatIds?: number[];
   posMode?: boolean;
+  lockedSeatIds?: number[];
+  hoveredSeatIds?: number[];
+  isAwaitingPartySize?: boolean;
+  onSeatClickOverride?: (seat: Seat) => void;
+  onSeatHover?: (seat: Seat | null) => void;
 }
 
 export const SeatMatrix: React.FC<SeatMatrixProps> = ({
   seats,
   orphanSeatIds = [],
   posMode = false,
+  lockedSeatIds = [],
+  hoveredSeatIds = [],
+  isAwaitingPartySize = false,
+  onSeatClickOverride,
+  onSeatHover,
 }) => {
-  const { selectedSeats, toggleSeat, clearSelection } = useBookingStore();
-  const [compact, setCompact] = useState(false);
+  const { selectedSeats, toggleSeat, toggleSeatGroup } = useBookingStore();
 
   const orphanSet = new Set(orphanSeatIds);
+  const lockedSet = new Set(lockedSeatIds);
+  const hoveredSet = new Set(hoveredSeatIds);
   const hasMaintenance = seats.some(
     (s) =>
       s.status === 'MAINTENANCE' ||
@@ -26,8 +36,18 @@ export const SeatMatrix: React.FC<SeatMatrixProps> = ({
       s.physicalStatus === 'MAINTENANCE' ||
       s.physicalStatus === 'DISABLED',
   );
+  const hasCouple = seats.some((s) => s.seatType === 'COUPLE');
 
-  // Group seats by Row
+  const standardPrice = seats.find(
+    (s) => s.seatType === 'STANDARD' && s.computedPrice != null,
+  )?.computedPrice;
+  const vipPrice = seats.find(
+    (s) => s.seatType === 'VIP' && s.computedPrice != null,
+  )?.computedPrice;
+  const couplePrice = seats.find(
+    (s) => s.seatType === 'COUPLE' && s.computedPrice != null,
+  )?.computedPrice;
+
   const rowsMap: Record<string, Seat[]> = {};
   seats.forEach((seat) => {
     if (!rowsMap[seat.seatRow]) {
@@ -38,214 +58,339 @@ export const SeatMatrix: React.FC<SeatMatrixProps> = ({
 
   const sortedRows = Object.keys(rowsMap).sort();
 
-  const handlePickSweetSpotPair = () => {
-    if (sortedRows.length === 0) return;
-    const midRowIdx = Math.floor(sortedRows.length / 2);
-    const orderedRows = [...sortedRows].sort(
-      (a, b) =>
-        Math.abs(sortedRows.indexOf(a) - midRowIdx) -
-        Math.abs(sortedRows.indexOf(b) - midRowIdx),
-    );
-
-    for (const rName of orderedRows) {
-      const rSeats = [...rowsMap[rName]].sort((a, b) => a.seatNumber - b.seatNumber);
-      const midCol = (rSeats.length + 1) / 2;
-      const candidates: [Seat, Seat, number][] = [];
-
-      for (let i = 0; i < rSeats.length - 1; i++) {
-        const s1 = rSeats[i];
-        const s2 = rSeats[i + 1];
-        if (
-          s1.status === 'AVAILABLE' &&
-          s2.status === 'AVAILABLE' &&
-          s2.seatNumber - s1.seatNumber === 1
-        ) {
-          const dist = Math.abs((s1.seatNumber + s2.seatNumber) / 2 - midCol);
-          candidates.push([s1, s2, dist]);
-        }
-      }
-
-      if (candidates.length > 0) {
-        candidates.sort((a, b) => a[2] - b[2]);
-        const [best1, best2] = candidates[0];
-        clearSelection();
-        toggleSeat(best1);
-        toggleSeat(best2);
-        toast.success(
-          'Đã gợi ý 2 ghế trung tâm đẹp nhất',
-          `Ghế ${best1.seatRow}${best1.seatNumber}, ${best2.seatRow}${best2.seatNumber}`,
-        );
+  const handleSeatClick = (seat: Seat) => {
+    if (onSeatClickOverride) {
+      onSeatClickOverride(seat);
+      return;
+    }
+    if (!posMode && seat.seatType === 'COUPLE' && seat.coupleGroupId) {
+      const pairSeats = seats.filter(
+        (s) =>
+          s.seatType === 'COUPLE' &&
+          s.coupleGroupId === seat.coupleGroupId &&
+          (s.status === 'AVAILABLE' ||
+            selectedSeats.some((sel) => sel.id === s.id)),
+      );
+      if (pairSeats.length >= 2) {
+        toggleSeatGroup(pairSeats);
         return;
       }
     }
-
-    toast.warning(
-      'Chưa tìm thấy cặp ghế liền kề trống',
-      'Vui lòng chọn trực tiếp ghế trống trên sơ đồ.',
-    );
+    toggleSeat(seat);
   };
 
-  const sizeClass = compact
-    ? 'w-7 h-7 sm:w-8 sm:h-8 text-[10px]'
-    : 'w-9 h-9 sm:w-10 sm:h-9 text-[11px]';
+  const getStatusDesc = (
+    seat: Seat,
+    isSelected: boolean,
+    isOrphanHighlight: boolean,
+    isGroupLocked = false,
+  ) => {
+    const isMaint =
+      seat.status === 'MAINTENANCE' ||
+      seat.status === 'DISABLED' ||
+      seat.physicalStatus === 'MAINTENANCE' ||
+      seat.physicalStatus === 'DISABLED';
+    if (isMaint) return 'Đang bảo trì';
+    if (seat.status === 'BOOKED') return 'Đã đặt';
+    if (seat.status === 'MY_PENDING')
+      return 'Đơn giữ chỗ cũ của bạn (sẽ tự hủy nếu đặt mới)';
+    if (seat.status === 'PENDING') return 'Đang giữ chỗ';
+    if (isSelected) return 'Bạn đang chọn';
+    if (isGroupLocked) {
+      return isAwaitingPartySize
+        ? 'Vui lòng chọn số người trước'
+        : 'Không đủ cụm ghế hợp lệ với nhóm đang chọn';
+    }
+    if (isOrphanHighlight) return 'Vị trí cần điều chỉnh';
+    return 'Còn trống';
+  };
 
   return (
-    <div className="flex flex-col items-center w-full space-y-5 sm:space-y-6">
-      {/* Quick Helper Bar */}
-      <div className="flex flex-wrap items-center justify-center gap-2.5">
-        <button
-          type="button"
-          onClick={handlePickSweetSpotPair}
-          className="btn-ncc-outline h-9 px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          <span>Gợi ý 2 ghế trung tâm</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setCompact((c) => !c)}
-          aria-label={compact ? 'Phóng to sơ đồ ghế' : 'Thu nhỏ sơ đồ ghế'}
-          className="btn-ncc-outline h-9 px-3 rounded-full text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-        >
-          {compact ? (
-            <>
-              <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Phóng to</span>
-            </>
-          ) : (
-            <>
-              <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Thu gọn</span>
-            </>
-          )}
-        </button>
-      </div>
-
-      {/* Auditorium Seat Matrix */}
-      <p className="sm:hidden text-[11px] text-[#8B9BB4] text-center">
+    <div className="flex flex-col items-center w-full space-y-5">
+      <p className="sm:hidden text-[11px] text-slate-400 text-center">
         Vuốt ngang để xem toàn bộ sơ đồ ghế
       </p>
-      <div className="w-full overflow-x-auto pb-2">
+
+      <div
+        className="w-full overflow-x-auto pb-2"
+        onMouseLeave={() => onSeatHover?.(null)}
+      >
         <div className="min-w-fit mx-auto flex flex-col items-center gap-2 py-2 px-2">
           {sortedRows.map((rowName) => {
             const rowSeats = [...rowsMap[rowName]].sort(
               (a, b) => a.seatNumber - b.seatNumber,
             );
             const hasExplicitAisle = rowSeats.some((s) => Boolean(s.isAisleAfter));
-            const defaultAisleAfterIndex =
-              !hasExplicitAisle && rowSeats.length >= 6
-                ? Math.floor(rowSeats.length / 2) - 1
-                : -1;
+            const defaultAisles = hasExplicitAisle
+              ? new Set<number>()
+              : getDefaultAisleAfterIndices(rowSeats.length);
+
+            const renderedItems: React.ReactNode[] = [];
+
+            for (let idx = 0; idx < rowSeats.length; idx++) {
+              const seat = rowSeats[idx];
+              const nextSeat = rowSeats[idx + 1];
+
+              const isCouplePair =
+                !posMode &&
+                seat.seatType === 'COUPLE' &&
+                Boolean(seat.coupleGroupId) &&
+                nextSeat?.seatType === 'COUPLE' &&
+                nextSeat?.coupleGroupId === seat.coupleGroupId;
+
+              if (isCouplePair && nextSeat) {
+                const isBooked =
+                  seat.status === 'BOOKED' || nextSeat.status === 'BOOKED';
+                const isPending =
+                  seat.status === 'PENDING' ||
+                  seat.status === 'MY_PENDING' ||
+                  nextSeat.status === 'PENDING' ||
+                  nextSeat.status === 'MY_PENDING';
+                const isMaintenance =
+                  seat.status === 'MAINTENANCE' ||
+                  seat.status === 'DISABLED' ||
+                  seat.physicalStatus === 'MAINTENANCE' ||
+                  seat.physicalStatus === 'DISABLED' ||
+                  nextSeat.status === 'MAINTENANCE' ||
+                  nextSeat.status === 'DISABLED' ||
+                  nextSeat.physicalStatus === 'MAINTENANCE' ||
+                  nextSeat.physicalStatus === 'DISABLED';
+                const isSelected =
+                  selectedSeats.some((s) => s.id === seat.id) &&
+                  selectedSeats.some((s) => s.id === nextSeat.id);
+                const isOrphanHighlight =
+                  orphanSet.has(seat.id) || orphanSet.has(nextSeat.id);
+                const isGroupLocked =
+                  !posMode &&
+                  !isSelected &&
+                  !isBooked &&
+                  !isPending &&
+                  !isMaintenance &&
+                  (isAwaitingPartySize || lockedSet.has(seat.id) || lockedSet.has(nextSeat.id));
+                const isHovered =
+                  !posMode &&
+                  !isSelected &&
+                  !isGroupLocked &&
+                  !isBooked &&
+                  !isPending &&
+                  !isMaintenance &&
+                  (hoveredSet.has(seat.id) || hoveredSet.has(nextSeat.id));
+
+                let pairClass =
+                  'bg-[#382230] hover:bg-[#4A2B3F] border border-pink-400/55 text-pink-200 cursor-pointer';
+                if (isSelected) {
+                  pairClass =
+                    'bg-[#E11D48] border border-[#FB7185] text-white font-bold cursor-pointer';
+                } else if (isHovered) {
+                  pairClass =
+                    'bg-[#E11D48]/35 border border-[#FB7185] text-white font-semibold cursor-pointer';
+                } else if (isMaintenance) {
+                  pairClass =
+                    'bg-[#12151C] border border-white/[0.05] text-slate-600 cursor-not-allowed';
+                } else if (isBooked) {
+                  pairClass =
+                    'bg-[#151820] border border-white/[0.06] text-slate-600 cursor-not-allowed';
+                } else if (isPending) {
+                  pairClass =
+                    'bg-[#1B2F4A] border border-sky-400/60 text-sky-200 cursor-not-allowed';
+                } else if (isGroupLocked) {
+                  pairClass =
+                    'bg-[#161922] border border-white/[0.06] text-slate-600/70 opacity-40 cursor-not-allowed';
+                } else if (isOrphanHighlight) {
+                  pairClass = `${pairClass} ring-2 ring-rose-500`;
+                }
+
+                const coord1 = `${seat.seatRow}${seat.seatNumber}`;
+                const coord2 = `${nextSeat.seatRow}${nextSeat.seatNumber}`;
+                const pairTotalPrice =
+                  seat.computedPrice != null && nextSeat.computedPrice != null
+                    ? Number(seat.computedPrice) + Number(nextSeat.computedPrice)
+                    : null;
+                const pairStatusDesc = isBooked
+                  ? 'Đã đặt'
+                  : isPending
+                    ? 'Đang giữ chỗ'
+                    : isMaintenance
+                      ? 'Đang bảo trì'
+                      : isSelected
+                        ? 'Bạn đang chọn'
+                        : isGroupLocked
+                          ? isAwaitingPartySize
+                            ? 'Vui lòng chọn số người trước'
+                            : 'Không đủ cụm ghế hợp lệ với nhóm đang chọn'
+                          : 'Còn trống';
+
+                const showAisleAfterPair =
+                  Boolean(nextSeat.isAisleAfter) || defaultAisles.has(idx + 1);
+
+                renderedItems.push(
+                  <React.Fragment key={seat.coupleGroupId || seat.id}>
+                    <button
+                      type="button"
+                      disabled={isBooked || isPending || isMaintenance || isGroupLocked}
+                      aria-pressed={isSelected}
+                      aria-label={`Ghế đôi ${coord1}-${coord2}${
+                        pairTotalPrice != null
+                          ? `, ${pairTotalPrice.toLocaleString('vi-VN')}đ mỗi cặp`
+                          : ''
+                      }, ${pairStatusDesc}`}
+                      title={`Ghế đôi ${coord1} - ${coord2}${
+                        pairTotalPrice != null
+                          ? ` • ${pairTotalPrice.toLocaleString('vi-VN')}đ/cặp`
+                          : ''
+                      } (${pairStatusDesc})`}
+                      onClick={() => handleSeatClick(seat)}
+                      onMouseEnter={() => onSeatHover?.(seat)}
+                      onMouseLeave={() => onSeatHover?.(null)}
+                      className={`w-[76px] h-8 sm:w-[88px] sm:h-9 rounded-md flex items-center justify-center font-mono text-[11px] sm:text-xs font-semibold transition-colors select-none shrink-0 ${pairClass}`}
+                    >
+                      {isMaintenance ? '—' : isBooked ? '×' : `${coord1} - ${coord2}`}
+                    </button>
+
+                    {showAisleAfterPair && (
+                      <span
+                        aria-hidden="true"
+                        className="w-5 sm:w-8 h-8 flex items-center justify-center shrink-0"
+                      >
+                        <span className="w-px h-5 bg-white/10" />
+                      </span>
+                    )}
+                  </React.Fragment>,
+                );
+
+                idx++;
+                continue;
+              }
+
+              const isSelected = selectedSeats.some((s) => s.id === seat.id);
+              const isBooked = seat.status === 'BOOKED';
+              const isPending =
+                seat.status === 'PENDING' || seat.status === 'MY_PENDING';
+              const isMaintenance =
+                seat.status === 'MAINTENANCE' ||
+                seat.status === 'DISABLED' ||
+                seat.physicalStatus === 'MAINTENANCE' ||
+                seat.physicalStatus === 'DISABLED';
+              const isVip = seat.seatType === 'VIP';
+              const isCouple = seat.seatType === 'COUPLE';
+              const isOrphanHighlight = !posMode && orphanSet.has(seat.id);
+              const isGroupLocked =
+                !posMode &&
+                !isSelected &&
+                !isBooked &&
+                !isPending &&
+                !isMaintenance &&
+                (isAwaitingPartySize || lockedSet.has(seat.id));
+              const isHovered =
+                !posMode &&
+                !isSelected &&
+                !isGroupLocked &&
+                !isBooked &&
+                !isPending &&
+                !isMaintenance &&
+                hoveredSet.has(seat.id);
+              const coord = `${seat.seatRow}${seat.seatNumber}`;
+
+              let seatClass =
+                'bg-[#252A34] hover:bg-[#323947] border border-white/15 text-slate-200 font-medium cursor-pointer';
+
+              if (isVip) {
+                seatClass =
+                  'bg-[#382C1E] hover:bg-[#493825] border border-amber-500/55 text-amber-200 font-semibold cursor-pointer';
+              } else if (isCouple) {
+                seatClass =
+                  'bg-[#382230] hover:bg-[#4A2B3F] border border-pink-400/55 text-pink-200 font-semibold cursor-pointer';
+              }
+
+              if (isSelected) {
+                seatClass =
+                  'bg-[#E11D48] border border-[#FB7185] text-white font-bold cursor-pointer';
+              } else if (isHovered) {
+                seatClass =
+                  'bg-[#E11D48]/35 border border-[#FB7185] text-white font-semibold cursor-pointer';
+              } else if (isMaintenance) {
+                seatClass =
+                  'bg-[#12151C] border border-white/[0.05] text-slate-600 cursor-not-allowed';
+              } else if (isBooked) {
+                seatClass =
+                  'bg-[#151820] border border-white/[0.06] text-slate-600 cursor-not-allowed';
+              } else if (isPending) {
+                seatClass =
+                  'bg-[#1B2F4A] border border-sky-400/60 text-sky-200 cursor-not-allowed';
+              } else if (isGroupLocked) {
+                seatClass =
+                  'bg-[#161922] border border-white/[0.06] text-slate-600/70 opacity-40 cursor-not-allowed';
+              } else if (isOrphanHighlight) {
+                seatClass = `${seatClass} ring-2 ring-rose-500`;
+              }
+
+              const tierBaseLabel = isCouple
+                ? 'Ghế đôi'
+                : isVip
+                  ? 'Ghế VIP'
+                  : 'Ghế thường';
+              const tierDesc =
+                seat.computedPrice != null
+                  ? `${tierBaseLabel} • ${Number(seat.computedPrice).toLocaleString('vi-VN')}đ`
+                  : tierBaseLabel;
+
+              const showAisleAfter =
+                Boolean(seat.isAisleAfter) || defaultAisles.has(idx);
+
+              renderedItems.push(
+                <React.Fragment key={seat.id}>
+                  <button
+                    type="button"
+                    disabled={isBooked || isPending || isMaintenance || isGroupLocked}
+                    aria-pressed={isSelected}
+                    aria-label={`Ghế ${coord}, ${tierDesc}, ${getStatusDesc(
+                      seat,
+                      isSelected,
+                      isOrphanHighlight,
+                      isGroupLocked,
+                    )}`}
+                    title={`Ghế ${coord} • ${tierDesc} (${getStatusDesc(
+                      seat,
+                      isSelected,
+                      isOrphanHighlight,
+                      isGroupLocked,
+                    )})`}
+                    onClick={() => handleSeatClick(seat)}
+                    onMouseEnter={() => onSeatHover?.(seat)}
+                    onMouseLeave={() => onSeatHover?.(null)}
+                    className={`w-9 h-8 sm:w-10 sm:h-9 rounded-md flex items-center justify-center font-mono text-[11px] sm:text-xs transition-colors select-none shrink-0 ${seatClass}`}
+                  >
+                    {isMaintenance ? '—' : isBooked ? '×' : coord}
+                  </button>
+
+                  {showAisleAfter && (
+                    <span
+                      aria-hidden="true"
+                      className="w-5 sm:w-8 h-8 flex items-center justify-center shrink-0"
+                    >
+                      <span className="w-px h-5 bg-white/10" />
+                    </span>
+                  )}
+                </React.Fragment>,
+              );
+            }
 
             return (
-              <div key={rowName} className="flex items-center gap-2">
+              <div key={rowName} className="flex items-center gap-2 sm:gap-3">
                 <span
                   aria-hidden="true"
-                  className="w-5 shrink-0 sticky left-0 z-10 bg-[#141923]/95 py-1 rounded text-center font-mono font-bold text-xs text-[#8B9BB4]"
+                  className="w-5 shrink-0 sticky left-0 z-10 bg-[#141821] py-1 text-center font-mono font-semibold text-xs text-slate-400"
                 >
                   {rowName}
                 </span>
 
-                <div className="flex items-center gap-1.5">
-                  {rowSeats.map((seat, idx) => {
-                    const isSelected = selectedSeats.some((s) => s.id === seat.id);
-                    const isBooked = seat.status === 'BOOKED';
-                    const isMyPending = seat.status === 'MY_PENDING';
-                    const isPending = seat.status === 'PENDING' || isMyPending;
-                    const isMaintenance =
-                      seat.status === 'MAINTENANCE' ||
-                      seat.status === 'DISABLED' ||
-                      seat.physicalStatus === 'MAINTENANCE' ||
-                      seat.physicalStatus === 'DISABLED';
-                    const isVip = seat.seatType === 'VIP';
-                    const isCouple = seat.seatType === 'COUPLE';
-                    const isOrphanHighlight = !posMode && orphanSet.has(seat.id);
-                    const coord = `${seat.seatRow}${seat.seatNumber}`;
-
-                    let seatClass =
-                      'bg-[#2D3442] hover:bg-[#3B4456] border border-white/10 text-white font-semibold cursor-pointer';
-
-                    if (isVip) {
-                      seatClass =
-                        'bg-[#F97316] hover:bg-[#FB923C] border border-orange-300/40 text-white font-bold cursor-pointer';
-                    } else if (isCouple) {
-                      seatClass =
-                        'bg-[#EF4444] hover:bg-[#F87171] border border-red-300/40 text-white font-bold cursor-pointer';
-                    }
-
-                    if (isSelected) {
-                      seatClass =
-                        'bg-[#2563EB] border-2 border-sky-300 text-white font-extrabold shadow-[0_0_16px_rgba(37,99,235,0.65)] scale-105 cursor-pointer';
-                    } else if (isMaintenance) {
-                      seatClass =
-                        'bg-[#161922] border border-white/[0.06] text-slate-600 cursor-not-allowed';
-                    } else if (isBooked) {
-                      seatClass =
-                        'bg-[#1E222B] border border-white/[0.06] text-gray-500 cursor-not-allowed';
-                    } else if (isPending) {
-                      seatClass =
-                        'bg-yellow-500 text-slate-950 border border-yellow-300 cursor-not-allowed animate-pulse font-bold';
-                    } else if (isOrphanHighlight) {
-                      seatClass = `${seatClass} ring-2 ring-rose-500 ring-offset-1 ring-offset-[#141923]`;
-                    }
-
-                    const statusDesc = isMaintenance
-                      ? 'Đang bảo trì'
-                      : isBooked
-                        ? 'Đã đặt'
-                        : isMyPending
-                          ? 'Đơn giữ chỗ cũ của bạn (sẽ tự hủy nếu đặt mới)'
-                          : isPending
-                            ? 'Đang giữ chỗ'
-                            : isSelected
-                              ? 'Bạn đang chọn'
-                              : isOrphanHighlight
-                                ? 'Cảnh báo bỏ trống ghế lẻ'
-                                : 'Còn trống';
-
-                    const tierDesc = isCouple
-                      ? 'Ghế đôi (+30.000đ)'
-                      : isVip
-                        ? 'Ghế VIP (+15.000đ)'
-                        : 'Ghế thường';
-
-                    const showAisleAfter =
-                      Boolean(seat.isAisleAfter) || idx === defaultAisleAfterIndex;
-
-                    return (
-                      <React.Fragment key={seat.id}>
-                        <button
-                          type="button"
-                          disabled={isBooked || isPending || isMaintenance}
-                          aria-pressed={isSelected}
-                          aria-label={`Ghế ${coord}, ${tierDesc}, ${statusDesc}`}
-                          title={`Ghế ${coord} • ${tierDesc} (${statusDesc})`}
-                          onClick={() => toggleSeat(seat)}
-                          className={`rounded-md flex items-center justify-center font-mono transition-all duration-150 select-none shrink-0 ${sizeClass} ${seatClass}`}
-                        >
-                          {isMaintenance ? (
-                            <Wrench className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
-                          ) : isBooked ? (
-                            <X className="w-4 h-4 text-gray-500 stroke-[2.5]" aria-hidden="true" />
-                          ) : (
-                            <span>{coord}</span>
-                          )}
-                        </button>
-
-                        {showAisleAfter && (
-                          <span
-                            aria-hidden="true"
-                            className="w-2.5 sm:w-4 inline-block shrink-0"
-                          />
-                        )}
-                      </React.Fragment>
-                    );
-                  })}
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  {renderedItems}
                 </div>
 
                 <span
                   aria-hidden="true"
-                  className="w-5 shrink-0 text-center font-mono font-bold text-xs text-[#8B9BB4]"
+                  className="w-5 shrink-0 text-center font-mono font-semibold text-xs text-slate-400"
                 >
                   {rowName}
                 </span>
@@ -255,38 +400,67 @@ export const SeatMatrix: React.FC<SeatMatrixProps> = ({
         </div>
       </div>
 
-      {/* Centered Seat Legend Row */}
-      <div className="pt-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs sm:text-sm text-white/90">
+      {/* Flat Legend Row */}
+      <div className="pt-2 border-t border-white/[0.08] w-full flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-slate-300">
         <div className="flex items-center gap-2">
-          <span className="w-6 h-6 rounded-md bg-[#1E222B] border border-white/10 inline-flex items-center justify-center text-gray-400 font-bold">
-            X
+          <span className="w-5 h-5 rounded bg-[#151820] border border-white/[0.08] inline-flex items-center justify-center text-slate-600 font-mono text-xs">
+            ×
           </span>
           <span>Đã đặt</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-6 h-6 rounded-md bg-[#2563EB] border border-sky-300 inline-block shadow-[0_0_10px_rgba(37,99,235,0.5)]" />
-          <span>Ghế bạn chọn</span>
+          <span className="w-5 h-5 rounded bg-[#E11D48] border border-[#FB7185] inline-block" />
+          <span>Đang chọn</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-6 h-6 rounded-md bg-[#2D3442] border border-white/10 inline-block" />
-          <span>Ghế thường</span>
+          <span className="w-5 h-5 rounded bg-[#252A34] border border-white/15 inline-block" />
+          <span>
+            Ghế thường
+            {standardPrice != null && (
+              <span className="font-mono text-slate-400 ml-1">
+                ({Number(standardPrice).toLocaleString('vi-VN')}đ)
+              </span>
+            )}
+          </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-6 h-6 rounded-md bg-[#F97316] inline-block" />
-          <span>Ghế VIP</span>
+          <span className="w-5 h-5 rounded bg-[#382C1E] border border-amber-500/55 inline-block" />
+          <span>
+            Ghế VIP
+            {vipPrice != null && (
+              <span className="font-mono text-amber-200/90 ml-1">
+                ({Number(vipPrice).toLocaleString('vi-VN')}đ)
+              </span>
+            )}
+          </span>
         </div>
+        {hasCouple && (
+          <div className="flex items-center gap-2">
+            <span className="w-8 h-5 rounded bg-[#382230] border border-pink-400/55 inline-block" />
+            <span>
+              Ghế đôi
+              {couplePrice != null && (
+                <span className="font-mono text-pink-200/90 ml-1">
+                  ({(Number(couplePrice) * 2).toLocaleString('vi-VN')}đ/cặp)
+                </span>
+              )}
+            </span>
+          </div>
+        )}
         <div className="flex items-center gap-2">
-          <span className="w-6 h-6 rounded-md bg-[#EF4444] inline-block" />
-          <span>Ghế đôi</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="w-6 h-6 rounded-md bg-yellow-500 inline-block" />
+          <span className="w-5 h-5 rounded bg-[#1B2F4A] border border-sky-400/60 inline-block" />
           <span>Đang giữ chỗ</span>
         </div>
+        {!posMode && !isAwaitingPartySize && lockedSeatIds.length > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="w-5 h-5 rounded bg-[#161922] border border-white/[0.06] opacity-40 inline-block" />
+            <span>Không khả dụng với nhóm</span>
+          </div>
+        )}
         {hasMaintenance && (
           <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-md bg-[#161922] border border-white/10 inline-flex items-center justify-center text-slate-500">
-              <Wrench className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="w-5 h-5 rounded bg-[#12151C] border border-white/[0.06] inline-flex items-center justify-center text-slate-600 font-mono text-xs">
+              —
             </span>
             <span>Bảo trì</span>
           </div>

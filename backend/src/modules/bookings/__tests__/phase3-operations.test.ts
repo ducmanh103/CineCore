@@ -14,7 +14,6 @@ import {
   SeatType,
   ShiftStatus,
   ShowtimeStatus,
-  TicketCategory,
 } from '@prisma/client';
 import { TheatersService } from '../../theaters/theaters.service';
 import { ShowtimesService } from '../../showtimes/showtimes.service';
@@ -330,7 +329,6 @@ describe('Phase 3 Chain Operations, Seat Designer, Emergency Cancel, Shifts & Sc
       showtimeId: showtime.id,
       seatIds: [9, 10], // B1, B2
       paymentMethod: PaymentMethod.VNPAY,
-      ticketCategory: TicketCategory.ADULT,
       concessions: [{ itemId: 1, quantity: 2 }],
       usePoints: 20,
     });

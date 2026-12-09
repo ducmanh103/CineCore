@@ -8,7 +8,6 @@ import {
   MembershipTier,
   PaymentMethod,
   SeatType,
-  TicketCategory,
 } from '@prisma/client';
 import {
   PricingService,
@@ -96,7 +95,7 @@ function createPhase2Context() {
 }
 
 describe('Phase 2 Revenue Engine: Dynamic Pricing, Concessions F&B, Loyalty', () => {
-  it('Dynamic Pricing: Tính giá chuẩn theo ngày thường, VIP, COUPLE, IMAX, Thứ 4, Cuối tuần, Ngày lễ & U22', async () => {
+  it('Dynamic Pricing: Tính giá chuẩn theo ngày thường, VIP, COUPLE, IMAX, Thứ 4, Cuối tuần & Ngày lễ', async () => {
     const { pricingService } = createPhase2Context();
     const { rules, holidayDates } = await pricingService.getActiveRulesAndHolidays();
 
@@ -110,7 +109,6 @@ describe('Phase 2 Revenue Engine: Dynamic Pricing, Concessions F&B, Loyalty', ()
       seatType: SeatType.STANDARD,
       dayType: tue.dayType,
       timeSlot: tue.timeSlot,
-      ticketCategory: TicketCategory.ADULT,
       rules,
     });
     assert.equal(stdWeekday.finalPrice, 85000);
@@ -121,7 +119,6 @@ describe('Phase 2 Revenue Engine: Dynamic Pricing, Concessions F&B, Loyalty', ()
       seatType: SeatType.VIP,
       dayType: tue.dayType,
       timeSlot: tue.timeSlot,
-      ticketCategory: TicketCategory.ADULT,
       rules,
     });
     assert.equal(vipWeekday.finalPrice, 100000); // +15k
@@ -132,24 +129,11 @@ describe('Phase 2 Revenue Engine: Dynamic Pricing, Concessions F&B, Loyalty', ()
       seatType: SeatType.COUPLE,
       dayType: tue.dayType,
       timeSlot: tue.timeSlot,
-      ticketCategory: TicketCategory.ADULT,
       rules,
     });
     assert.equal(imaxCouple.finalPrice, 155000); // 85k + 30k COUPLE + 40k IMAX
 
-    // U22 ngày thường 2D -> đồng giá 55k
-    const u22Weekday = computeDynamicSeatPrice({
-      basePrice: 85000,
-      screenType: '2D Digital',
-      seatType: SeatType.STANDARD,
-      dayType: DayType.WEEKDAY,
-      timeSlot: tue.timeSlot,
-      ticketCategory: TicketCategory.U22,
-      rules,
-    });
-    assert.equal(u22Weekday.finalPrice, 55000);
-
-    // Thứ 4 vui vẻ (2026-12-09 là Thứ 4) -> đồng giá 50k cho 2D ADULT
+    // Thứ 4 vui vẻ (2026-12-09 là Thứ 4) -> đồng giá 50k cho 2D
     const wed = classifyVietnamShowtime('2026-12-09T07:00:00.000Z', holidayDates);
     assert.equal(wed.dayType, DayType.WEDNESDAY);
     const wed2d = computeDynamicSeatPrice({
@@ -158,7 +142,6 @@ describe('Phase 2 Revenue Engine: Dynamic Pricing, Concessions F&B, Loyalty', ()
       seatType: SeatType.STANDARD,
       dayType: wed.dayType,
       timeSlot: wed.timeSlot,
-      ticketCategory: TicketCategory.ADULT,
       rules,
     });
     assert.equal(wed2d.finalPrice, 50000);
@@ -172,7 +155,6 @@ describe('Phase 2 Revenue Engine: Dynamic Pricing, Concessions F&B, Loyalty', ()
       seatType: SeatType.STANDARD,
       dayType: sat.dayType,
       timeSlot: sat.timeSlot,
-      ticketCategory: TicketCategory.ADULT,
       rules,
     });
     assert.equal(sat2d.finalPrice, 100000);
@@ -186,10 +168,45 @@ describe('Phase 2 Revenue Engine: Dynamic Pricing, Concessions F&B, Loyalty', ()
       seatType: SeatType.STANDARD,
       dayType: holiday.dayType,
       timeSlot: holiday.timeSlot,
-      ticketCategory: TicketCategory.ADULT,
       rules,
     });
     assert.equal(hol2d.finalPrice, 110000);
+  });
+
+  it('Dynamic Pricing: Phân tách rõ giá theo Cụm rạp (theaterId), Định dạng phòng (2D/3D/Gold Class/VIP Lounge/IMAX/4DX) và Loại ghế', async () => {
+    const { pricingService } = createPhase2Context();
+    const { rules, holidayDates } = await pricingService.getActiveRulesAndHolidays();
+    const tue = classifyVietnamShowtime('2026-12-08T07:00:00.000Z', holidayDates);
+
+    const calc = (screenType: string, theaterId?: number, seatType: SeatType = SeatType.STANDARD) =>
+      computeDynamicSeatPrice({
+        basePrice: 85000,
+        theaterId,
+        screenType,
+        seatType,
+        dayType: tue.dayType,
+        timeSlot: tue.timeSlot,
+        rules,
+      }).finalPrice;
+
+    // 1. Khác biệt theo định dạng phòng chiếu (không áp phụ thu cụm rạp)
+    assert.equal(calc('2D Digital'), 85000);
+    assert.equal(calc('3D Digital'), 105000); // +20k 3D
+    assert.equal(calc('VIP Lounge'), 115000); // +30k VIP Lounge
+    assert.equal(calc('Gold Class'), 120000); // +35k Gold Class
+    assert.equal(calc('IMAX Laser 4K'), 125000); // +40k IMAX
+    assert.equal(calc('4DX Laser'), 135000); // +50k 4DX
+    assert.equal(calc('Gold Class 3D'), 140000); // +20k 3D + 35k Gold Class
+
+    // 2. Khác biệt theo Cụm rạp (cùng phòng 2D Digital, ghế STANDARD)
+    assert.equal(calc('2D Digital', 1), 100000); // TP.HCM (+15k)
+    assert.equal(calc('2D Digital', 2), 95000); // Hà Nội (+10k)
+    assert.equal(calc('2D Digital', 3), 85000); // Đà Nẵng (0k)
+    assert.equal(calc('2D Digital', 4), 80000); // Cần Thơ (-5k)
+    assert.equal(calc('2D Digital', 5), 80000); // Huế (-5k)
+
+    // 3. Kết hợp cả 3 chiều: TP.HCM (+15k) + IMAX (+40k) + ghế VIP (+15k)
+    assert.equal(calc('IMAX Laser 4K', 1, SeatType.VIP), 155000);
   });
 
   it('Concessions F&B: Trừ tồn kho, chặn hết hàng, tự hoàn tồn kho khi hủy & quy trình Pickup Quầy', async () => {

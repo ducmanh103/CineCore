@@ -86,7 +86,7 @@ export const RegisterPage: React.FC = () => {
             Đăng ký tài khoản thành viên
           </h1>
           <p className="text-xs sm:text-sm text-[#8B9BB4]">
-            Trở thành hội viên CineCore để đặt vé trực tuyến nhanh chóng và nhận nhiều ưu đãi tại rạp
+            Tạo tài khoản CineCore để chọn ghế trực tuyến, lưu vé điện tử QR và theo dõi lịch sử đặt vé
           </p>
         </div>
 

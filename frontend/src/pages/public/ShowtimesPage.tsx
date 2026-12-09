@@ -10,6 +10,18 @@ import { X, Ticket } from 'lucide-react';
 const toLocalDateStr = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+const ALLOWED_SCREEN_FILTERS = ['ALL', '2D', '3D', 'IMAX', '4DX', 'GOLD CLASS'] as const;
+
+const shortScreenLabel = (screenType?: string): string => {
+  const upper = (screenType || '2D Digital').toUpperCase();
+  if (upper.includes('IMAX')) return 'IMAX';
+  if (upper.includes('4DX')) return '4DX';
+  if (upper.includes('GOLD')) return 'Gold Class';
+  if (upper.includes('VIP')) return 'VIP Lounge';
+  if (upper.includes('3D')) return '3D';
+  return '2D';
+};
+
 export const ShowtimesPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -35,7 +47,7 @@ export const ShowtimesPage: React.FC = () => {
     searchParams.get('movieId') || '',
   );
   const [screenFilter, setScreenFilter] = useState<string>(
-    ['2D', '3D', 'IMAX'].includes(rawFormat) ? rawFormat : 'ALL',
+    (ALLOWED_SCREEN_FILTERS as readonly string[]).includes(rawFormat) ? rawFormat : 'ALL',
   );
 
   useEffect(() => {
@@ -46,7 +58,9 @@ export const ShowtimesPage: React.FC = () => {
     setSelectedDate(qDate && dates.includes(qDate) ? qDate : dates[0]);
     setSelectedTheaterId(qTheater);
     setSelectedMovieId(qMovie);
-    setScreenFilter(['2D', '3D', 'IMAX'].includes(qFormat) ? qFormat : 'ALL');
+    setScreenFilter(
+      (ALLOWED_SCREEN_FILTERS as readonly string[]).includes(qFormat) ? qFormat : 'ALL',
+    );
   }, [searchParams, dates]);
 
   const [showtimes, setShowtimes] = useState<Showtime[]>([]);
@@ -187,7 +201,7 @@ export const ShowtimesPage: React.FC = () => {
 
         {/* Compact Multi-Theater & Format Filter Bar */}
         <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-          <div className="relative">
+          <div className="w-full sm:w-auto">
 
             <select
               value={selectedTheaterId}
@@ -196,7 +210,7 @@ export const ShowtimesPage: React.FC = () => {
                 setSelectedTheaterId(e.target.value);
                 syncQuery(selectedDate, e.target.value, selectedMovieId);
               }}
-              className="w-full sm:w-auto max-w-full h-9 pl-8 pr-4 rounded-md bg-[#1A1D23] border border-white/15 text-xs font-semibold text-white cursor-pointer"
+              className="w-full sm:w-auto max-w-full h-9 px-3 rounded-md bg-[#1A1D23] border border-white/15 text-xs font-semibold text-white cursor-pointer"
             >
               <option value="">Tất cả cụm rạp CineCore</option>
               {theaters.map((t) => (
@@ -207,7 +221,7 @@ export const ShowtimesPage: React.FC = () => {
             </select>
           </div>
 
-          {(['ALL', '2D', '3D', 'IMAX'] as const).map((fmt) => (
+          {ALLOWED_SCREEN_FILTERS.map((fmt) => (
             <button
               key={fmt}
               type="button"
@@ -218,7 +232,7 @@ export const ShowtimesPage: React.FC = () => {
               className={`h-9 px-3 rounded-md text-xs font-semibold cursor-pointer ${screenFilter === fmt ? 'btn-ncc-primary' : 'btn-ncc-outline'
                 }`}
             >
-              {fmt === 'ALL' ? 'Mọi định dạng' : fmt}
+              {fmt === 'ALL' ? 'Mọi định dạng' : fmt === 'GOLD CLASS' ? 'Gold Class' : fmt}
             </button>
           ))}
 
@@ -376,20 +390,29 @@ export const ShowtimesPage: React.FC = () => {
                       <p className="text-xs sm:text-sm font-semibold text-white mb-2">
                         Lịch chiếu
                       </p>
-                      <div className="grid grid-cols-3 sm:flex sm:flex-wrap gap-2">
-                        {slots.slice(0, 8).map((st) => (
-                          <Link
-                            key={st.id}
-                            to={`/booking/select-seat/${st.id}`}
-                            title={`${st.room?.theater?.name || 'CineCore'} • ${st.room?.name || ''} • ${Number(st.price).toLocaleString('vi-VN')}đ`}
-                            className="btn-ncc-outline h-9 rounded-lg px-2.5 sm:px-3.5 border-white/25 font-mono text-xs sm:text-sm font-semibold inline-flex items-center justify-center"
-                          >
-                            {new Date(st.startTime).toLocaleTimeString('vi-VN', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </Link>
-                        ))}
+                      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                        {slots.slice(0, 8).map((st) => {
+                          const displayPrice = Number(st.effectivePrice ?? st.price);
+                          const formatShort = shortScreenLabel(st.room?.screenType);
+                          return (
+                            <Link
+                              key={st.id}
+                              to={`/booking/select-seat/${st.id}`}
+                              title={`${st.room?.theater?.name || 'CineCore'} • ${st.room?.name || ''} (${st.room?.screenType || '2D Digital'}) • Từ ${displayPrice.toLocaleString('vi-VN')}đ`}
+                              className="btn-ncc-outline min-h-[46px] py-1.5 rounded-lg px-2.5 sm:px-3.5 border-white/25 flex flex-col items-center justify-center leading-tight"
+                            >
+                              <span className="font-mono text-xs sm:text-sm font-bold text-white">
+                                {new Date(st.startTime).toLocaleTimeString('vi-VN', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                              <span className="text-[10px] font-medium text-[#8B9BB4] whitespace-nowrap">
+                                {formatShort} • {Math.round(displayPrice / 1000)}k
+                              </span>
+                            </Link>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>

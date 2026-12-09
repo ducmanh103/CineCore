@@ -7,7 +7,9 @@ import { AiConciergeWidget } from '../chatbot/AiConciergeWidget';
 
 export const PublicLayout: React.FC = () => {
   const { pathname } = useLocation();
-  const isSeatSelection = pathname.startsWith('/booking/select-seat');
+  const isBookingFlow =
+    pathname.startsWith('/booking/select-seat') ||
+    pathname.startsWith('/booking/checkout');
 
   // Global Scroll-Triggered Reveal Engine
   useEffect(() => {
@@ -52,7 +54,7 @@ export const PublicLayout: React.FC = () => {
   return (
     <div
       className={`min-h-screen flex flex-col bg-[#080B11] text-white relative selection:bg-[#FF385C] selection:text-white ${
-        !isSeatSelection ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0' : ''
+        !isBookingFlow ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0' : ''
       }`}
     >
       {/* Accessible Skip Link */}
@@ -69,10 +71,10 @@ export const PublicLayout: React.FC = () => {
         <Outlet />
       </main>
 
-      {!isSeatSelection && <Footer />}
+      {!isBookingFlow && <Footer />}
 
       {/* Mobile Quick Navigation Bar */}
-      {!isSeatSelection && (
+      {!isBookingFlow && (
         <nav
           aria-label="Điều hướng nhanh trên di động"
           className="md:hidden fixed bottom-0 inset-x-0 z-40 glass-dock px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))]"

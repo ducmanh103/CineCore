@@ -4,6 +4,7 @@ import { PaymentsService } from './payments.service';
 import { CreateVnpayUrlDto } from './dto/payment.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Public } from '../../common/decorators/public.decorator';
+import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { Request, Response } from 'express';
 
 @ApiTags('Payments')
@@ -17,10 +18,17 @@ export class PaymentsController {
   @ApiOperation({ summary: 'Tạo URL chuyển hướng thanh toán VNPay' })
   async createUrl(
     @Body() dto: CreateVnpayUrlDto,
+    @CurrentUser() user: AuthenticatedUser,
     @Req() req: Request,
   ) {
-    const ip = req.ip || '127.0.0.1';
-    return this.paymentsService.createVnpayUrl(dto.bookingCode, ip);
+    const forwarded = req.headers['x-forwarded-for'];
+    const forwardedIp = Array.isArray(forwarded)
+      ? forwarded[0]
+      : typeof forwarded === 'string'
+        ? forwarded.split(',')[0]
+        : undefined;
+    const ip = forwardedIp?.trim() || req.ip || req.socket?.remoteAddress || '127.0.0.1';
+    return this.paymentsService.createVnpayUrl(dto.bookingCode, ip, user);
   }
 
   @Public()

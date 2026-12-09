@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, Optional, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, ForbiddenException, Optional, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
@@ -9,7 +9,8 @@ import { AuditService } from '../audit/audit.service';
 import { EmailService } from '../notifications/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PiiCryptoService } from '../../common/crypto/pii-crypto.service';
-import { OrderStatus, PaymentStatus, RefundStatus, TicketStatus } from '@prisma/client';
+import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
+import { OrderStatus, PaymentStatus, RefundStatus, RoleName, TicketStatus } from '@prisma/client';
 import { VietnamTime } from '../../common/utils/vietnam-time.util';
 import * as crypto from 'crypto';
 
@@ -34,7 +35,19 @@ export class PaymentsService {
     return (
       this.configService?.get<string>('VNPAY_HASH_SECRET') ||
       'SANDBOX_HASH_SECRET_CINECORE_2026'
-    );
+    ).trim();
+  }
+
+  private encodeVnpParam(value: string): string {
+    return encodeURIComponent(value).replace(/%20/g, '+');
+  }
+
+  private normalizeIpAddr(rawIp?: string): string {
+    if (!rawIp || typeof rawIp !== 'string') {
+      return '127.0.0.1';
+    }
+    const candidate = rawIp.split(',')[0].trim().replace(/^::ffff:/i, '');
+    return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(candidate) ? candidate : '127.0.0.1';
   }
 
   private formatVnpDate(vnDate: Date): string {
@@ -56,14 +69,21 @@ export class PaymentsService {
 
     const params: Record<string, string> = {};
     for (const key of Object.keys(query)) {
-      if (key !== 'vnp_SecureHash' && key !== 'vnp_SecureHashType') {
-        params[key] = query[key];
+      if (
+        key.startsWith('vnp_') &&
+        key !== 'vnp_SecureHash' &&
+        key !== 'vnp_SecureHashType' &&
+        query[key] !== undefined &&
+        query[key] !== null &&
+        String(query[key]) !== ''
+      ) {
+        params[key] = String(query[key]);
       }
     }
 
     const sortedKeys = Object.keys(params).sort();
     const signData = sortedKeys
-      .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`)
+      .map((k) => `${this.encodeVnpParam(k)}=${this.encodeVnpParam(params[k])}`)
       .join('&');
 
     const checkHash = crypto
@@ -84,7 +104,7 @@ export class PaymentsService {
   /**
    * Tạo URL thanh toán VNPay Sandbox (hoặc Local Sandbox Return nếu chưa cấu hình TMN_CODE)
    */
-  async createVnpayUrl(bookingCode: string, ipAddr = '127.0.0.1') {
+  async createVnpayUrl(bookingCode: string, ipAddr = '127.0.0.1', actor?: AuthenticatedUser) {
     if (!bookingCode) {
       throw new BadRequestException('Thiếu mã đơn đặt vé (bookingCode).');
     }
@@ -100,6 +120,10 @@ export class PaymentsService {
 
       if (!payment) {
         throw new BadRequestException('Không tìm thấy thông tin thanh toán.');
+      }
+
+      if (actor && actor.role === RoleName.CUSTOMER && payment.userId !== actor.id) {
+        throw new ForbiddenException('Bạn không có quyền thanh toán đơn đặt vé của tài khoản khác.');
       }
 
       if (payment.status !== PaymentStatus.PENDING) {
@@ -118,6 +142,9 @@ export class PaymentsService {
       if (!fallbackPayment) {
         throw new BadRequestException('Không tìm thấy thông tin thanh toán.');
       }
+      if (actor && actor.role === RoleName.CUSTOMER && fallbackPayment.userId !== actor.id) {
+        throw new ForbiddenException('Bạn không có quyền thanh toán đơn đặt vé của tài khoản khác.');
+      }
       if (fallbackPayment.status !== PaymentStatus.PENDING) {
         throw new BadRequestException('Đơn hàng đã được thanh toán hoặc đã hủy.');
       }
@@ -128,8 +155,9 @@ export class PaymentsService {
       paymentAmount = Number(fallbackPayment.amount);
     }
 
-    const tmnCode = this.configService.get<string>('VNPAY_TMN_CODE') || '';
+    const tmnCode = (this.configService.get<string>('VNPAY_TMN_CODE') || '').trim();
     const hashSecret = this.getHashSecret();
+    const normalizedIp = this.normalizeIpAddr(ipAddr);
     const vnpUrl =
       this.configService.get<string>('VNPAY_URL') ||
       'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html';
@@ -139,10 +167,11 @@ export class PaymentsService {
 
     const vnNow = VietnamTime.now();
     const createDate = this.formatVnpDate(vnNow);
-    const expireDateMs = heldUntil
+    const minExpireMs = vnNow.getTime() + 60 * 1000;
+    const rawExpireMs = heldUntil
       ? heldUntil.getTime() + 7 * 3600 * 1000
       : vnNow.getTime() + this.bookingsService.getHoldTtlSeconds() * 1000;
-    const expireDate = this.formatVnpDate(new Date(expireDateMs));
+    const expireDate = this.formatVnpDate(new Date(Math.max(minExpireMs, rawExpireMs)));
 
     if (!tmnCode || tmnCode === 'SANDBOX_TMN') {
       const mockReturnParams: Record<string, string> = {
@@ -160,7 +189,7 @@ export class PaymentsService {
 
       const sortedKeys = Object.keys(mockReturnParams).sort();
       const signData = sortedKeys
-        .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(mockReturnParams[key])}`)
+        .map((key) => `${this.encodeVnpParam(key)}=${this.encodeVnpParam(mockReturnParams[key])}`)
         .join('&');
 
       const signed = crypto
@@ -183,14 +212,14 @@ export class PaymentsService {
       vnp_OrderType: 'other',
       vnp_Amount: Math.round(paymentAmount * 100).toString(),
       vnp_ReturnUrl: returnUrl,
-      vnp_IpAddr: ipAddr,
+      vnp_IpAddr: normalizedIp,
       vnp_CreateDate: createDate,
       vnp_ExpireDate: expireDate,
     };
 
     const sortedKeys = Object.keys(vnpParams).sort();
     const signData = sortedKeys
-      .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(vnpParams[key])}`)
+      .map((key) => `${this.encodeVnpParam(key)}=${this.encodeVnpParam(vnpParams[key])}`)
       .join('&');
 
     const signed = crypto
@@ -495,9 +524,9 @@ export class PaymentsService {
 
     const now = new Date();
     if (responseCode === '00') {
-      await this.prisma.$transaction(async (tx) => {
-        await tx.payment.update({
-          where: { id: payment.id },
+      const alreadyProcessed = await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.payment.updateMany({
+          where: { id: payment.id, status: PaymentStatus.PENDING },
           data: {
             status: PaymentStatus.COMPLETED,
             transactionId: transactionNo || null,
@@ -507,6 +536,9 @@ export class PaymentsService {
             paidAt: now,
           },
         });
+        if (updated.count === 0) {
+          return true;
+        }
 
         if (payment.orderId) {
           await tx.order.update({
@@ -519,7 +551,20 @@ export class PaymentsService {
           where: { paymentId: payment.id },
           data: { status: TicketStatus.BOOKED, heldUntil: null },
         });
+        return false;
       });
+
+      if (alreadyProcessed) {
+        return {
+          rspCode: '02',
+          rspMessage: 'Order already confirmed',
+          isValid: true,
+          isSuccess: true,
+          bookingCode,
+          responseCode: '00',
+          message: 'Thanh toán thành công qua cổng VNPay',
+        };
+      }
 
       const byShowtime = new Map<number, number[]>();
       for (const t of payment.tickets) {
@@ -601,15 +646,18 @@ export class PaymentsService {
     }
 
     // Giao dịch thất bại hoặc khách hủy
-    await this.prisma.$transaction(async (tx) => {
-      await tx.payment.update({
-        where: { id: payment.id },
+    const transitionedToFailed = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.payment.updateMany({
+        where: { id: payment.id, status: PaymentStatus.PENDING },
         data: {
           status: PaymentStatus.FAILED,
           vnpResponseCode: responseCode || '24',
           ipnReceivedAt: source === 'IPN' ? now : payment.ipnReceivedAt,
         },
       });
+      if (updated.count === 0) {
+        return false;
+      }
       if (payment.orderId) {
         await tx.order.update({
           where: { id: payment.orderId },
@@ -624,30 +672,33 @@ export class PaymentsService {
         where: { paymentId: payment.id },
         data: { status: TicketStatus.CANCELLED, heldUntil: null },
       });
+      return true;
     });
 
-    await this.bookingsService.releaseResourcesOnPaymentFail(
-      bookingCode,
-      `VNPAY_FAILED_${responseCode || '24'}`,
-    );
-
-    const byShowtime = new Map<number, number[]>();
-    for (const t of payment.tickets) {
-      const list = byShowtime.get(t.showtimeId) || [];
-      list.push(t.seatId);
-      byShowtime.set(t.showtimeId, list);
-    }
-    for (const [stId, sIds] of byShowtime) {
-      await this.redis.releaseSeatLocksIfOwner(stId, sIds, payment.userId);
-      this.seatsGateway?.emitSeatsUpdated(
-        stId,
-        sIds.map((seatId) => ({
-          seatId,
-          status: 'AVAILABLE',
-          heldByUserId: null,
-          heldUntil: null,
-        })),
+    if (transitionedToFailed) {
+      await this.bookingsService.releaseResourcesOnPaymentFail(
+        bookingCode,
+        `VNPAY_FAILED_${responseCode || '24'}`,
       );
+
+      const byShowtime = new Map<number, number[]>();
+      for (const t of payment.tickets) {
+        const list = byShowtime.get(t.showtimeId) || [];
+        list.push(t.seatId);
+        byShowtime.set(t.showtimeId, list);
+      }
+      for (const [stId, sIds] of byShowtime) {
+        await this.redis.releaseSeatLocksIfOwner(stId, sIds, payment.userId);
+        this.seatsGateway?.emitSeatsUpdated(
+          stId,
+          sIds.map((seatId) => ({
+            seatId,
+            status: 'AVAILABLE',
+            heldByUserId: null,
+            heldUntil: null,
+          })),
+        );
+      }
     }
 
     return {

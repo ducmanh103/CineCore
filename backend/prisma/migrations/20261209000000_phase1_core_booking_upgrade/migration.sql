@@ -120,12 +120,6 @@ CREATE INDEX IF NOT EXISTS "notification_logs_order_id_idx" ON "notification_log
 CREATE INDEX IF NOT EXISTS "notification_logs_user_id_idx" ON "notification_logs"("user_id");
 CREATE INDEX IF NOT EXISTS "notification_logs_channel_idx" ON "notification_logs"("channel");
 
--- Update Partial Unique Index (Zero Overbooking across PENDING, BOOKED, CHECKED_IN)
-DROP INDEX IF EXISTS "UQ_Ticket_Showtime_Seat";
-CREATE UNIQUE INDEX "UQ_Ticket_Showtime_Seat"
-ON "tickets" ("showtime_id", "seat_id")
-WHERE "status" IN ('PENDING', 'BOOKED', 'CHECKED_IN');
-
 -- AddForeignKey
 ALTER TABLE "orders" ADD CONSTRAINT "orders_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "orders" ADD CONSTRAINT "orders_staff_id_fkey" FOREIGN KEY ("staff_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;

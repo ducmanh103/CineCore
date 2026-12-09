@@ -29,10 +29,10 @@ export const AiConciergeWidget: React.FC = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
 
-  const isSeatSelection = pathname.startsWith('/booking/select-seat');
-  const positionClass = isSeatSelection
-    ? 'bottom-4 left-3.5 lg:bottom-6 lg:left-6'
-    : 'bottom-[74px] right-3.5 md:bottom-6 md:right-6';
+  const isBookingFlow =
+    pathname.startsWith('/booking/select-seat') ||
+    pathname.startsWith('/booking/checkout');
+  const positionClass = 'bottom-[74px] right-3.5 md:bottom-6 md:right-6';
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -84,6 +84,10 @@ export const AiConciergeWidget: React.FC = () => {
     e.preventDefault();
     sendQuery(input);
   };
+
+  if (isBookingFlow) {
+    return null;
+  }
 
   return (
     <div className={`fixed ${positionClass} ${isOpen ? 'z-[60]' : 'z-40'} transition-all`}>

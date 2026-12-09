@@ -1,4 +1,5 @@
 import { ApiProperty, PartialType } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Min } from 'class-validator';
 import { MovieStatus } from '@prisma/client';
 
@@ -14,6 +15,7 @@ export class CreateMovieDto {
   description?: string;
 
   @ApiProperty({ example: 120, description: 'Thời lượng phim (phút)' })
+  @Type(() => Number)
   @IsInt()
   @Min(1)
   duration: number;

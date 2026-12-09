@@ -16,39 +16,35 @@ import {
   Phone,
   Armchair,
   Popcorn,
-  Gift,
 } from 'lucide-react';
 
 const COMBO_DEALS = [
   {
     id: 'combo-solo',
-    badge: 'TIẾT KIỆM 20%',
+    badge: 'COMBO 1 NGƯỜI',
     name: 'Combo Solo Điện Ảnh',
     items: '01 Bắp Rang Bơ Lớn (Ngọt/Mặn) + 01 Nước Ngọt Cỡ Lớn 32oz',
     price: '79.000đ',
-    oldPrice: '99.000đ',
     accent: 'from-amber-500/20 via-orange-500/5 to-transparent',
     borderAccent: 'border-amber-400/30',
     highlight: 'Phù hợp 1 người',
   },
   {
     id: 'combo-couple',
-    badge: 'BÁN CHẠY NHẤT',
+    badge: 'PHỔ BIẾN NHẤT',
     name: 'Combo Couple Ngọt Ngào',
     items: '01 Bắp Caramel Phô Mai Lớn + 02 Nước Ngọt Cỡ Lớn 32oz',
     price: '109.000đ',
-    oldPrice: '145.000đ',
     accent: 'from-[#FF385C]/20 via-rose-500/5 to-transparent',
     borderAccent: 'border-[#FF385C]/40',
     highlight: 'Dành cho 2 người',
   },
   {
     id: 'combo-family',
-    badge: 'TIẾT KIỆM 30%',
+    badge: 'COMBO NHÓM',
     name: 'Combo VIP Gia Đình & Nhóm Bạn',
     items: '02 Bắp Lớn Mix 2 Vị + 04 Nước Ngọt 32oz + 01 Phần Snack Khoai Tây',
     price: '189.000đ',
-    oldPrice: '270.000đ',
     accent: 'from-indigo-500/20 via-sky-500/5 to-transparent',
     borderAccent: 'border-indigo-400/30',
     highlight: 'Nhóm 3–4 người',
@@ -290,7 +286,8 @@ export const HomePage: React.FC = () => {
                         hour: '2-digit',
                         minute: '2-digit',
                       })}{' '}
-                      — {st.room?.name || 'Phòng chiếu'}
+                      — {st.room?.name || 'Phòng chiếu'} ({st.room?.screenType || '2D'}) •{' '}
+                      {Number(st.effectivePrice ?? st.price).toLocaleString('vi-VN')}đ
                     </option>
                   ))
                 )}
@@ -505,7 +502,7 @@ export const HomePage: React.FC = () => {
               <div className="relative z-10 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-[10px] sm:text-[11px] font-extrabold text-amber-300 uppercase">
-                    <Gift className="w-3 h-3" aria-hidden="true" />
+                    <Popcorn className="w-3 h-3" aria-hidden="true" />
                     {combo.badge}
                   </span>
                   <span className="text-[11px] font-medium text-white/65">
@@ -530,9 +527,6 @@ export const HomePage: React.FC = () => {
 
               <div className="relative z-10 pt-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <span className="text-[11px] text-white/45 line-through font-mono block">
-                    Giá lẻ: {combo.oldPrice}
-                  </span>
                   <span className="font-mono text-lg sm:text-xl font-black text-amber-300">
                     {combo.price}
                   </span>

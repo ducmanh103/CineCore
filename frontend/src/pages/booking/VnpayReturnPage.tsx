@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { api } from '../../api/axios';
 import {
@@ -11,6 +11,7 @@ import {
 
 export const VnpayReturnPage: React.FC = () => {
   const [searchParams] = useSearchParams();
+  const processedQueryRef = useRef<string | null>(null);
   const [status, setStatus] = useState<{
     loading: boolean;
     isSuccess: boolean;
@@ -30,6 +31,10 @@ export const VnpayReturnPage: React.FC = () => {
     });
 
     const queryString = new URLSearchParams(queryObj).toString();
+    if (processedQueryRef.current === queryString) {
+      return;
+    }
+    processedQueryRef.current = queryString;
 
     api
       .get<any, any>(`/payments/vnpay-return?${queryString}`)

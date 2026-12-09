@@ -17,6 +17,7 @@ import { RegisterPage } from '../pages/auth/RegisterPage';
 import { VerifyMfaPage } from '../pages/auth/VerifyMfaPage';
 
 import { SelectSeatPage } from '../pages/booking/SelectSeatPage';
+import { BookingCheckoutPage } from '../pages/booking/BookingCheckoutPage';
 import { MyTicketsPage } from '../pages/booking/MyTicketsPage';
 import { VnpayReturnPage } from '../pages/booking/VnpayReturnPage';
 import { LoyaltyPage } from '../pages/account/LoyaltyPage';
@@ -107,6 +108,7 @@ export const AppRoutes: React.FC = () => {
 
           {/* Auditorium Booking & Payment Verification */}
           <Route path="/booking/select-seat/:showtimeId" element={<SelectSeatPage />} />
+          <Route path="/booking/checkout/:showtimeId" element={<BookingCheckoutPage />} />
           <Route path="/booking/vnpay-return" element={<VnpayReturnPage />} />
 
           {/* Protected Customer Wallet */}

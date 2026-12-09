@@ -1,6 +1,5 @@
 export type MembershipTier = 'MEMBER' | 'U22' | 'VIP' | 'VVIP';
 export type SeatType = 'STANDARD' | 'VIP' | 'COUPLE';
-export type TicketCategory = 'ADULT' | 'U22' | 'CHILD' | 'SENIOR';
 export type DayType = 'ALL' | 'WEEKDAY' | 'WEDNESDAY' | 'WEEKEND' | 'HOLIDAY';
 export type TimeSlot = 'ALL' | 'MORNING' | 'AFTERNOON' | 'EVENING' | 'LATE_NIGHT';
 export type ConcessionCategory = 'COMBO' | 'POPCORN' | 'DRINK' | 'SNACK';
@@ -107,6 +106,7 @@ export interface Showtime {
   startTime: string;
   endTime: string;
   price: number;
+  effectivePrice?: number;
   status?: 'SCHEDULED' | 'CANCELLED';
   cancelReason?: string | null;
   cancelledAt?: string | null;
@@ -131,7 +131,6 @@ export interface Ticket {
   seatId: number;
   bookingCode: string;
   qrToken?: string | null;
-  ticketCategory?: TicketCategory;
   price: number;
   status: 'PENDING' | 'BOOKED' | 'CHECKED_IN' | 'CANCELLED' | 'EXPIRED';
   heldUntil?: string | null;
@@ -171,11 +170,12 @@ export interface ConcessionItem {
 export interface PricingRuleItem {
   id: number;
   name: string;
+  theaterId?: number | null;
+  theater?: { id: number; name: string; city: string } | null;
   screenType?: string | null;
   seatType?: 'STANDARD' | 'VIP' | 'COUPLE' | null;
   dayType: DayType;
   timeSlot: TimeSlot;
-  ticketCategory: TicketCategory;
   adjustmentType: 'FIXED_PRICE' | 'SURCHARGE';
   amount: number;
   priority: number;
@@ -190,14 +190,20 @@ export interface HolidayItem {
 
 export interface PricingQuoteResponse {
   showtimeId: number;
+  theaterId?: number;
+  theaterName?: string;
   screenType: string;
-  ticketCategory: TicketCategory;
   dayType: DayType;
   timeSlot: TimeSlot;
   isHoliday: boolean;
   vnDateStr: string;
   basePrice: number;
   standardUnitPrice: number;
+  seatTypePrices?: {
+    STANDARD: number;
+    VIP: number;
+    COUPLE: number;
+  };
   appliedRulesSample: Array<{
     ruleId: number;
     name: string;

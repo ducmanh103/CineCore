@@ -14,7 +14,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { PaymentMethod, TicketCategory } from '@prisma/client';
+import { PaymentMethod } from '@prisma/client';
 
 export class ConcessionOrderItemDto {
   @ApiProperty({ example: 1 })
@@ -52,15 +52,6 @@ export class CreateBookingDto {
   })
   @IsEnum(PaymentMethod)
   paymentMethod: PaymentMethod;
-
-  @ApiPropertyOptional({
-    enum: TicketCategory,
-    default: TicketCategory.ADULT,
-    description: 'Đối tượng vé (ADULT, U22, CHILD, SENIOR)',
-  })
-  @IsOptional()
-  @IsEnum(TicketCategory)
-  ticketCategory?: TicketCategory;
 
   @ApiPropertyOptional({
     type: [ConcessionOrderItemDto],
@@ -104,14 +95,6 @@ export class CreatePosBookingDto {
   })
   @IsEnum(PaymentMethod)
   paymentMethod: PaymentMethod;
-
-  @ApiPropertyOptional({
-    enum: TicketCategory,
-    default: TicketCategory.ADULT,
-  })
-  @IsOptional()
-  @IsEnum(TicketCategory)
-  ticketCategory?: TicketCategory;
 
   @ApiPropertyOptional({ type: [ConcessionOrderItemDto] })
   @IsOptional()

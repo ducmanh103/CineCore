@@ -248,6 +248,71 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * Đếm số lần thao tác trong cửa sổ thời gian cố định (dùng chặn spam giữ ghế Pending).
+   */
+  async consumeSlidingRateLimit(
+    key: string,
+    maxRequests: number,
+    windowSeconds: number,
+  ): Promise<{ allowed: boolean; count: number; retryAfterSeconds: number }> {
+    const now = Date.now();
+
+    const consumeInMemory = () => {
+      const existing = this.memStore.get(key);
+      if (existing && existing.expiresAt > now) {
+        try {
+          const parsed = JSON.parse(existing.value) as { count: number };
+          const nextCount = Number(parsed?.count || 0) + 1;
+          const retryAfterSeconds = Math.max(
+            1,
+            Math.ceil((existing.expiresAt - now) / 1000),
+          );
+          this.memStore.set(key, {
+            value: JSON.stringify({ count: nextCount }),
+            expiresAt: existing.expiresAt,
+          });
+          return {
+            allowed: nextCount <= maxRequests,
+            count: nextCount,
+            retryAfterSeconds,
+          };
+        } catch {
+          // reset below
+        }
+      }
+      this.memStore.set(key, {
+        value: JSON.stringify({ count: 1 }),
+        expiresAt: now + windowSeconds * 1000,
+      });
+      return {
+        allowed: 1 <= maxRequests,
+        count: 1,
+        retryAfterSeconds: windowSeconds,
+      };
+    };
+
+    if (!this.isReady()) {
+      return consumeInMemory();
+    }
+
+    try {
+      const count = await this.client!.incr(key);
+      if (count === 1) {
+        await this.client!.expire(key, windowSeconds);
+      }
+      const ttl = await this.client!.ttl(key);
+      const retryAfterSeconds = ttl > 0 ? ttl : windowSeconds;
+      return {
+        allowed: count <= maxRequests,
+        count,
+        retryAfterSeconds,
+      };
+    } catch {
+      return consumeInMemory();
+    }
+  }
+
   async getSeatLockOwner(showtimeId: number, seatId: number): Promise<string | null> {
     const key = `seat:lock:${showtimeId}:${seatId}`;
     if (!this.isReady()) {

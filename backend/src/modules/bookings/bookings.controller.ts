@@ -115,15 +115,19 @@ export class BookingsController {
   @ApiQuery({ name: 'bookingCode', required: false })
   @ApiQuery({ name: 'ticketId', required: false, type: Number })
   async verifyQr(
+    @CurrentUser() staff: AuthenticatedUser,
     @Query('qrToken') qrToken?: string,
     @Query('bookingCode') bookingCode?: string,
     @Query('ticketId') ticketId?: number,
   ) {
-    return this.bookingsService.verifyQrTicket({
-      qrToken,
-      bookingCode,
-      ticketId: ticketId ? Number(ticketId) : undefined,
-    });
+    return this.bookingsService.verifyQrTicket(
+      {
+        qrToken,
+        bookingCode,
+        ticketId: ticketId ? Number(ticketId) : undefined,
+      },
+      staff,
+    );
   }
 
   @Post('check-in')

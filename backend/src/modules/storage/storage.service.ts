@@ -21,7 +21,7 @@ export class StorageService {
   async saveFile(buffer: Buffer, originalname: string): Promise<string> {
     this.validateMagicBytes(buffer);
 
-    const ext = path.extname(originalname).toLowerCase();
+    const ext = this.getExtensionFromBuffer(buffer);
     const filename = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${ext}`;
     const filePath = path.join(this.uploadDir, filename);
 

@@ -180,7 +180,7 @@ export const AdminLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#10141B] text-white flex">
-      <aside className="hidden lg:block w-64 xl:w-72 shrink-0 bg-[#0B0D13] border-r border-white/[0.08] sticky top-0 h-screen">
+      <aside className="hidden lg:block w-64 xl:w-72 shrink-0 bg-[#0B0D13] border-r border-white/[0.08] sticky top-0 h-screen overflow-y-auto">
         <SidebarContent />
       </aside>
 

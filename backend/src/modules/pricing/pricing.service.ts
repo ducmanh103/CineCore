@@ -18,7 +18,6 @@ import {
   DayType,
   PriceAdjustmentType,
   SeatType,
-  TicketCategory,
   TimeSlot,
 } from '@prisma/client';
 import {
@@ -32,11 +31,12 @@ import { FALLBACK_SHOWTIMES } from '../../common/constants/fallback-catalogue.co
 export interface PricingRuleLike {
   id: number;
   name: string;
+  theaterId?: number | null;
+  theater?: { id: number; name: string; city: string } | null;
   screenType?: string | null;
   seatType?: SeatType | null;
   dayType: DayType;
   timeSlot: TimeSlot;
-  ticketCategory: TicketCategory;
   adjustmentType: PriceAdjustmentType;
   amount: number;
   priority: number;
@@ -89,11 +89,11 @@ export function classifyVietnamShowtime(
 
 export function computeDynamicSeatPrice(params: {
   basePrice: number;
+  theaterId?: number | null;
   screenType: string;
   seatType: SeatType | string;
   dayType: DayType;
   timeSlot: TimeSlot;
-  ticketCategory: TicketCategory;
   rules: PricingRuleLike[];
 }): {
   basePrice: number;
@@ -103,6 +103,11 @@ export function computeDynamicSeatPrice(params: {
   const screenUpper = (params.screenType || '2D Digital').toUpperCase();
   const matching = params.rules.filter((rule) => {
     if (!rule.isActive) return false;
+    if (rule.theaterId != null) {
+      if (params.theaterId == null || Number(rule.theaterId) !== Number(params.theaterId)) {
+        return false;
+      }
+    }
     if (rule.screenType && !screenUpper.includes(rule.screenType.toUpperCase())) {
       return false;
     }
@@ -113,15 +118,6 @@ export function computeDynamicSeatPrice(params: {
       return false;
     }
     if (rule.timeSlot !== TimeSlot.ALL && rule.timeSlot !== params.timeSlot) {
-      return false;
-    }
-    if (
-      rule.ticketCategory !== params.ticketCategory &&
-      !(
-        rule.ticketCategory === TicketCategory.ADULT &&
-        rule.adjustmentType === PriceAdjustmentType.SURCHARGE
-      )
-    ) {
       return false;
     }
     return true;
@@ -183,7 +179,6 @@ export class PricingService {
       seatType: SeatType.VIP,
       dayType: DayType.ALL,
       timeSlot: TimeSlot.ALL,
-      ticketCategory: TicketCategory.ADULT,
       adjustmentType: PriceAdjustmentType.SURCHARGE,
       amount: 15000,
       priority: 10,
@@ -196,7 +191,6 @@ export class PricingService {
       seatType: SeatType.COUPLE,
       dayType: DayType.ALL,
       timeSlot: TimeSlot.ALL,
-      ticketCategory: TicketCategory.ADULT,
       adjustmentType: PriceAdjustmentType.SURCHARGE,
       amount: 30000,
       priority: 10,
@@ -209,7 +203,6 @@ export class PricingService {
       seatType: null,
       dayType: DayType.ALL,
       timeSlot: TimeSlot.ALL,
-      ticketCategory: TicketCategory.ADULT,
       adjustmentType: PriceAdjustmentType.SURCHARGE,
       amount: 40000,
       priority: 20,
@@ -217,12 +210,11 @@ export class PricingService {
     },
     {
       id: 4,
-      name: 'Phụ thu phòng chiếu 3D / Gold Class',
+      name: 'Phụ thu phòng chiếu 3D',
       screenType: '3D',
       seatType: null,
       dayType: DayType.ALL,
       timeSlot: TimeSlot.ALL,
-      ticketCategory: TicketCategory.ADULT,
       adjustmentType: PriceAdjustmentType.SURCHARGE,
       amount: 20000,
       priority: 20,
@@ -235,7 +227,6 @@ export class PricingService {
       seatType: null,
       dayType: DayType.WEEKEND,
       timeSlot: TimeSlot.ALL,
-      ticketCategory: TicketCategory.ADULT,
       adjustmentType: PriceAdjustmentType.SURCHARGE,
       amount: 15000,
       priority: 15,
@@ -248,7 +239,6 @@ export class PricingService {
       seatType: null,
       dayType: DayType.HOLIDAY,
       timeSlot: TimeSlot.ALL,
-      ticketCategory: TicketCategory.ADULT,
       adjustmentType: PriceAdjustmentType.SURCHARGE,
       amount: 25000,
       priority: 25,
@@ -261,49 +251,100 @@ export class PricingService {
       seatType: null,
       dayType: DayType.WEDNESDAY,
       timeSlot: TimeSlot.ALL,
-      ticketCategory: TicketCategory.ADULT,
       adjustmentType: PriceAdjustmentType.FIXED_PRICE,
       amount: 50000,
       priority: 50,
       isActive: true,
     },
     {
-      id: 8,
-      name: 'Đồng giá U22 ngày thường (2D)',
-      screenType: '2D',
+      id: 11,
+      name: 'Phụ thu phòng chiếu 4DX',
+      theaterId: null,
+      screenType: '4DX',
       seatType: null,
-      dayType: DayType.WEEKDAY,
+      dayType: DayType.ALL,
       timeSlot: TimeSlot.ALL,
-      ticketCategory: TicketCategory.U22,
-      adjustmentType: PriceAdjustmentType.FIXED_PRICE,
-      amount: 55000,
-      priority: 60,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: 50000,
+      priority: 20,
       isActive: true,
     },
     {
-      id: 9,
-      name: 'Ưu đãi Trẻ em',
+      id: 12,
+      name: 'Phụ thu phòng chiếu Gold Class',
+      theaterId: null,
+      screenType: 'GOLD CLASS',
+      seatType: null,
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: 35000,
+      priority: 20,
+      isActive: true,
+    },
+    {
+      id: 13,
+      name: 'Phụ thu phòng chiếu VIP Lounge',
+      theaterId: null,
+      screenType: 'VIP LOUNGE',
+      seatType: null,
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: 30000,
+      priority: 20,
+      isActive: true,
+    },
+    {
+      id: 14,
+      name: 'Phụ thu cụm rạp trung tâm TP.HCM',
+      theaterId: 1,
       screenType: null,
       seatType: null,
       dayType: DayType.ALL,
       timeSlot: TimeSlot.ALL,
-      ticketCategory: TicketCategory.CHILD,
       adjustmentType: PriceAdjustmentType.SURCHARGE,
-      amount: -20000,
-      priority: 30,
+      amount: 15000,
+      priority: 12,
       isActive: true,
     },
     {
-      id: 10,
-      name: 'Ưu đãi Người cao tuổi',
+      id: 15,
+      name: 'Phụ thu cụm rạp khu vực Hà Nội',
+      theaterId: 2,
       screenType: null,
       seatType: null,
       dayType: DayType.ALL,
       timeSlot: TimeSlot.ALL,
-      ticketCategory: TicketCategory.SENIOR,
       adjustmentType: PriceAdjustmentType.SURCHARGE,
-      amount: -20000,
-      priority: 30,
+      amount: 10000,
+      priority: 12,
+      isActive: true,
+    },
+    {
+      id: 16,
+      name: 'Ưu đãi giá khu vực Cần Thơ',
+      theaterId: 4,
+      screenType: null,
+      seatType: null,
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: -5000,
+      priority: 12,
+      isActive: true,
+    },
+    {
+      id: 17,
+      name: 'Ưu đãi giá khu vực Huế',
+      theaterId: 5,
+      screenType: null,
+      seatType: null,
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: -5000,
+      priority: 12,
       isActive: true,
     },
   ];
@@ -357,10 +398,10 @@ export class PricingService {
 
   async calculateSeatPrice(params: {
     basePrice: number;
+    theaterId?: number | null;
     screenType: string;
     startTime: Date | string;
     seatType: SeatType | string;
-    ticketCategory?: TicketCategory;
   }) {
     const { rules, holidayDates } = await this.getActiveRulesAndHolidays();
     const { dayType, timeSlot, isHoliday, vnDateStr } = classifyVietnamShowtime(
@@ -369,11 +410,11 @@ export class PricingService {
     );
     const calc = computeDynamicSeatPrice({
       basePrice: params.basePrice,
+      theaterId: params.theaterId,
       screenType: params.screenType,
       seatType: params.seatType,
       dayType,
       timeSlot,
-      ticketCategory: params.ticketCategory || TicketCategory.ADULT,
       rules,
     });
     return {
@@ -385,10 +426,47 @@ export class PricingService {
     };
   }
 
+  async enrichShowtimesWithEffectivePrice<
+    T extends {
+      price: any;
+      startTime: Date | string;
+      room?: {
+        screenType?: string;
+        theaterId?: number;
+        theater?: { id: number } | null;
+      } | null;
+    },
+  >(showtimes: T[]): Promise<Array<T & { effectivePrice: number }>> {
+    if (!showtimes || showtimes.length === 0) return [];
+    const { rules, holidayDates } = await this.getActiveRulesAndHolidays();
+
+    return showtimes.map((st) => {
+      const theaterId = st.room?.theaterId ?? st.room?.theater?.id ?? null;
+      const screenType = st.room?.screenType || '2D Digital';
+      const { dayType, timeSlot } = classifyVietnamShowtime(st.startTime, holidayDates);
+      const calc = computeDynamicSeatPrice({
+        basePrice: Number(st.price),
+        theaterId,
+        screenType,
+        seatType: SeatType.STANDARD,
+        dayType,
+        timeSlot,
+        rules,
+      });
+      return {
+        ...st,
+        effectivePrice: calc.finalPrice,
+      };
+    });
+  }
+
   async getAllRules() {
     if (this.prisma.isConnected()) {
       try {
         const rows = await this.prisma.pricingRule.findMany({
+          include: {
+            theater: { select: { id: true, name: true, city: true } },
+          },
           orderBy: [{ priority: 'desc' }, { id: 'asc' }],
         });
         if (rows.length > 0) {
@@ -404,15 +482,18 @@ export class PricingService {
       const created = await this.prisma.pricingRule.create({
         data: {
           name: dto.name,
+          theaterId: dto.theaterId ?? null,
           screenType: dto.screenType || null,
           seatType: dto.seatType || null,
           dayType: dto.dayType,
           timeSlot: dto.timeSlot,
-          ticketCategory: dto.ticketCategory,
           adjustmentType: dto.adjustmentType,
           amount: dto.amount,
           priority: dto.priority ?? 10,
           isActive: dto.isActive ?? true,
+        },
+        include: {
+          theater: { select: { id: true, name: true, city: true } },
         },
       });
       await this.auditService?.log({
@@ -420,7 +501,7 @@ export class PricingService {
         action: 'CREATE_PRICING_RULE',
         resource: 'PricingRule',
         resourceId: created.id,
-        details: { name: created.name, amount: Number(created.amount) },
+        details: { name: created.name, theaterId: created.theaterId, amount: Number(created.amount) },
       });
       return { ...created, amount: Number(created.amount) };
     }
@@ -428,11 +509,11 @@ export class PricingService {
     const newRule: PricingRuleLike = {
       id: (this.fallbackRules[this.fallbackRules.length - 1]?.id || 0) + 1,
       name: dto.name,
+      theaterId: dto.theaterId ?? null,
       screenType: dto.screenType || null,
       seatType: dto.seatType || null,
       dayType: dto.dayType,
       timeSlot: dto.timeSlot,
-      ticketCategory: dto.ticketCategory,
       adjustmentType: dto.adjustmentType,
       amount: Number(dto.amount),
       priority: dto.priority ?? 10,
@@ -444,7 +525,7 @@ export class PricingService {
       action: 'CREATE_PRICING_RULE',
       resource: 'PricingRule',
       resourceId: newRule.id,
-      details: { name: newRule.name, amount: newRule.amount },
+      details: { name: newRule.name, theaterId: newRule.theaterId, amount: newRule.amount },
     });
     return newRule;
   }
@@ -457,15 +538,18 @@ export class PricingService {
         where: { id },
         data: {
           name: dto.name ?? existing.name,
+          theaterId: dto.theaterId !== undefined ? (dto.theaterId || null) : existing.theaterId,
           screenType: dto.screenType !== undefined ? dto.screenType : existing.screenType,
           seatType: dto.seatType !== undefined ? dto.seatType : existing.seatType,
           dayType: dto.dayType ?? existing.dayType,
           timeSlot: dto.timeSlot ?? existing.timeSlot,
-          ticketCategory: dto.ticketCategory ?? existing.ticketCategory,
           adjustmentType: dto.adjustmentType ?? existing.adjustmentType,
           amount: dto.amount !== undefined ? dto.amount : existing.amount,
           priority: dto.priority !== undefined ? dto.priority : existing.priority,
           isActive: dto.isActive !== undefined ? dto.isActive : existing.isActive,
+        },
+        include: {
+          theater: { select: { id: true, name: true, city: true } },
         },
       });
       await this.auditService?.log({
@@ -589,23 +673,24 @@ export class PricingService {
    * Tính báo giá toàn đơn (Vé theo bảng giá động + Combo bắp nước + Quy đổi điểm Loyalty)
    */
   async calculateQuote(dto: PricingQuoteDto, userId?: number) {
-    const ticketCategory = dto.ticketCategory || TicketCategory.ADULT;
     let basePrice = 85000;
     let screenType = '2D Digital';
     let startTime: Date | string = new Date();
     let theaterId = 1;
+    let theaterName = 'CineCore';
     let seatObjects: Array<{ id: number; seatRow: string; seatNumber: number; seatType: SeatType | string }> = [];
 
     if (this.prisma.isConnected()) {
       const st = await this.prisma.showtime.findUnique({
         where: { id: dto.showtimeId },
-        include: { room: { include: { seats: true } } },
+        include: { room: { include: { seats: true, theater: true } } },
       });
       if (!st) throw new NotFoundException('Không tìm thấy suất chiếu.');
       basePrice = Number(st.price);
       screenType = st.room.screenType;
       startTime = st.startTime;
       theaterId = st.room.theaterId;
+      theaterName = st.room.theater?.name || 'CineCore';
       if (dto.seatIds?.length) {
         const seatMap = new Map(st.room.seats.map((s) => [s.id, s]));
         seatObjects = dto.seatIds
@@ -619,6 +704,7 @@ export class PricingService {
       screenType = st.room.screenType;
       startTime = st.startTime;
       theaterId = st.room.theater.id;
+      theaterName = st.room.theater.name;
       if (dto.seatIds?.length) {
         const rows = ['A', 'B', 'C', 'D', 'E', 'F'];
         seatObjects = dto.seatIds.map((id) => {
@@ -644,22 +730,40 @@ export class PricingService {
 
     const sampleStandard = computeDynamicSeatPrice({
       basePrice,
+      theaterId,
       screenType,
       seatType: SeatType.STANDARD,
       dayType,
       timeSlot,
-      ticketCategory,
+      rules,
+    });
+    const sampleVip = computeDynamicSeatPrice({
+      basePrice,
+      theaterId,
+      screenType,
+      seatType: SeatType.VIP,
+      dayType,
+      timeSlot,
+      rules,
+    });
+    const sampleCouple = computeDynamicSeatPrice({
+      basePrice,
+      theaterId,
+      screenType,
+      seatType: SeatType.COUPLE,
+      dayType,
+      timeSlot,
       rules,
     });
 
     const ticketLines = seatObjects.map((s) => {
       const calc = computeDynamicSeatPrice({
         basePrice,
+        theaterId,
         screenType,
         seatType: s.seatType,
         dayType,
         timeSlot,
-        ticketCategory,
         rules,
       });
       return {
@@ -708,14 +812,20 @@ export class PricingService {
 
     return {
       showtimeId: dto.showtimeId,
+      theaterId,
+      theaterName,
       screenType,
-      ticketCategory,
       dayType,
       timeSlot,
       isHoliday,
       vnDateStr,
       basePrice,
       standardUnitPrice: sampleStandard.finalPrice,
+      seatTypePrices: {
+        STANDARD: sampleStandard.finalPrice,
+        VIP: sampleVip.finalPrice,
+        COUPLE: sampleCouple.finalPrice,
+      },
       appliedRulesSample: sampleStandard.appliedRules,
       ticketLines,
       ticketSubtotal,

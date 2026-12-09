@@ -15,6 +15,13 @@ export interface SeatValidationResult {
 }
 
 /**
+ * Mặc định tất cả các ghế xếp liền kề nhau, không chèn lối đi cắt ngang hàng.
+ */
+export function getDefaultAisleAfterIndices(_rowLength: number): Set<number> {
+  return new Set();
+}
+
+/**
  * Kiểm tra 3 quy tắc ghế lẻ chuẩn CGV/Lotte phía Frontend:
  * 1. Cấm lẻ 1 ghế sát biên (biên tường hoặc lối đi / ghế hỏng).
  * 2. Cấm lẻ 1 ghế ở giữa.
@@ -72,10 +79,9 @@ export function validateOrphanSeats(
   for (const [, rawRow] of rowsMap) {
     const rowSeats = [...rawRow].sort((a, b) => a.seatNumber - b.seatNumber);
     const hasExplicitAisle = rowSeats.some((s) => Boolean(s.isAisleAfter));
-    const defaultAisleAfterIdx =
-      !hasExplicitAisle && rowSeats.length >= 6
-        ? Math.floor(rowSeats.length / 2) - 1
-        : -1;
+    const defaultAisleAfterIndices = hasExplicitAisle
+      ? new Set<number>()
+      : getDefaultAisleAfterIndices(rowSeats.length);
 
     const segments: Seat[][] = [];
     let current: Seat[] = [];
@@ -101,7 +107,7 @@ export function validateOrphanSeats(
         const prevIdx = idx - 1;
         const hasNumberGap = seat.seatNumber - prev.seatNumber > 1;
         const hasAisleSplit =
-          Boolean(prev.isAisleAfter) || prevIdx === defaultAisleAfterIdx;
+          Boolean(prev.isAisleAfter) || defaultAisleAfterIndices.has(prevIdx);
         const changesCoupleType =
           (prev.seatType === 'COUPLE') !== (seat.seatType === 'COUPLE');
 
@@ -130,8 +136,9 @@ export function validateOrphanSeats(
         (s, i) => preOccupied[i] || selectedSet.has(s.id),
       );
 
-      // Quy tắc 3: Ngoại lệ khe đúng 2 ghế kẹp sẵn
+      // Quy tắc 3: Ngoại lệ khe đúng 2 hoặc 3 ghế kẹp sẵn
       const inPreTwoSeatGap = new Array<boolean>(n).fill(false);
+      const inPreThreeGapForPair = new Array<boolean>(n).fill(false);
       let ptr = 0;
       while (ptr < n) {
         if (preOccupied[ptr]) {
@@ -142,9 +149,19 @@ export function validateOrphanSeats(
         while (end + 1 < n && !preOccupied[end + 1]) {
           end++;
         }
-        if (end - ptr + 1 === 2) {
+        const runLen = end - ptr + 1;
+        if (runLen === 2) {
           inPreTwoSeatGap[ptr] = true;
           inPreTwoSeatGap[end] = true;
+        } else if (runLen === 3) {
+          const sel0 = selectedSet.has(seg[ptr].id);
+          const sel1 = selectedSet.has(seg[ptr + 1].id);
+          const sel2 = selectedSet.has(seg[end].id);
+          if (sel0 && sel1 && !sel2) {
+            inPreThreeGapForPair[end] = true;
+          } else if (!sel0 && sel1 && sel2) {
+            inPreThreeGapForPair[ptr] = true;
+          }
         }
         ptr = end + 1;
       }
@@ -160,7 +177,7 @@ export function validateOrphanSeats(
           (i < n - 1 && selectedSet.has(seg[i + 1].id));
         if (!touchesSelection) continue;
 
-        if (inPreTwoSeatGap[i]) continue;
+        if (inPreTwoSeatGap[i] || inPreThreeGapForPair[i]) continue;
 
         const seat = seg[i];
         const label = `${seat.seatRow}${seat.seatNumber}`;

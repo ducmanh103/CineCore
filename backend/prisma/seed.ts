@@ -6,7 +6,6 @@ import {
   SeatType,
   DayType,
   TimeSlot,
-  TicketCategory,
   PriceAdjustmentType,
   ConcessionCategory,
 } from '@prisma/client';
@@ -42,10 +41,44 @@ function computeEmailHash(email: string): string {
 async function main() {
   const ifEmpty = process.argv.includes('--if-empty');
   if (ifEmpty) {
-    const existingUsers = await prisma.user.count();
-    if (existingUsers > 0) {
-      console.log(`⏭️  DB đã có dữ liệu (${existingUsers} users), bỏ qua auto-seed.`);
+    const [
+      existingUsers,
+      existingManager,
+      existingRules,
+      existingTheaterRules,
+      existingConcessions,
+      existingCoupleSeats,
+      oddColRooms,
+      staleAisles,
+    ] = await Promise.all([
+      prisma.user.count(),
+      prisma.user.findUnique({ where: { username: 'manager1' }, select: { id: true } }),
+      prisma.pricingRule.count(),
+      prisma.pricingRule.count({ where: { theaterId: { not: null } } }),
+      prisma.concessionItem.count(),
+      prisma.seat.count({ where: { seatType: SeatType.COUPLE } }),
+      prisma.room.count({ where: { colsCount: 5 } }),
+      prisma.seat.count({ where: { isAisleAfter: true } }),
+    ]);
+    if (
+      existingUsers > 0 &&
+      existingManager &&
+      existingRules > 0 &&
+      existingTheaterRules > 0 &&
+      existingConcessions > 0 &&
+      existingCoupleSeats > 0 &&
+      oddColRooms === 0 &&
+      staleAisles === 0
+    ) {
+      console.log(
+        `⏭️  DB đã có đủ dữ liệu (${existingUsers} users, manager1, ${existingRules} pricing rules, ${existingConcessions} concessions, ${existingCoupleSeats} couple seats), bỏ qua auto-seed.`,
+      );
       return;
+    }
+    if (existingUsers > 0) {
+      console.log(
+        '🔄 DB đang nâng cấp dữ liệu mới — tự động bổ sung bảng giá và chuẩn hóa sơ đồ ghế...',
+      );
     }
   }
 
@@ -558,51 +591,50 @@ async function main() {
       });
 
       if (!room) {
-        // Tạo ma trận ghế chuẩn PL/pgSQL từ CinemaManagement_PostgreSQL.sql
-        // s_count: 50 -> rows A..E, 10 cols
-        //          40 -> rows A..E, 8 cols
-        //          30 -> rows A..E, 6 cols
-        //          20 -> rows A..D, 5 cols
-        let maxRowChar = 'E';
-        let maxCols = 8;
-        let rowsCount = 5;
+        // Bố cục cột chẵn xếp liền kề (không lối đi cắt giữa) + hàng cuối Ghế Đôi Sweetbox
+        let maxNormalRowChar = 'E';
+        let maxCols = 6;
+        let normalRowsCount = 5;
         if (r.seatCount === 50) {
-          maxRowChar = 'E';
-          rowsCount = 5;
+          maxNormalRowChar = 'E';
+          normalRowsCount = 5;
           maxCols = 10;
         } else if (r.seatCount === 40) {
-          maxRowChar = 'E';
-          rowsCount = 5;
+          maxNormalRowChar = 'E';
+          normalRowsCount = 5;
           maxCols = 8;
         } else if (r.seatCount === 30) {
-          maxRowChar = 'E';
-          rowsCount = 5;
+          maxNormalRowChar = 'E';
+          normalRowsCount = 5;
           maxCols = 6;
         } else {
-          maxRowChar = 'D';
-          rowsCount = 4;
-          maxCols = 5;
+          maxNormalRowChar = 'D';
+          normalRowsCount = 4;
+          maxCols = 6;
         }
+
+        const totalRowsCount = normalRowsCount + 1;
+        const coupleRowChar = String.fromCharCode(maxNormalRowChar.charCodeAt(0) + 1);
+        const totalSeatsCount = totalRowsCount * maxCols;
 
         room = await prisma.room.create({
           data: {
             theaterId: theater.id,
             name: r.name,
             screenType: r.screenType,
-            totalSeats: r.seatCount,
-            rowsCount,
+            totalSeats: totalSeatsCount,
+            rowsCount: totalRowsCount,
             colsCount: maxCols,
             cleaningBufferMinutes: 20,
           },
         });
 
-        const maxRowCode = maxRowChar.charCodeAt(0);
-        const aisleCol = maxCols >= 6 ? Math.floor(maxCols / 2) : -1;
-        const seatsToCreate = [];
+        const maxRowCode = maxNormalRowChar.charCodeAt(0);
+        const seatsToCreate: any[] = [];
 
         for (let rCode = 'A'.charCodeAt(0); rCode <= maxRowCode; rCode++) {
           const rowChar = String.fromCharCode(rCode);
-          const isVip = rCode >= maxRowCode - 1; // 2 hàng cuối là VIP
+          const isVip = rCode >= maxRowCode - 1;
 
           for (let col = 1; col <= maxCols; col++) {
             seatsToCreate.push({
@@ -610,11 +642,110 @@ async function main() {
               seatRow: rowChar,
               seatNumber: col,
               seatType: isVip ? SeatType.VIP : SeatType.STANDARD,
-              isAisleAfter: col === aisleCol,
+              isAisleAfter: false,
             });
           }
         }
+
+        // Hàng cuối Ghế Đôi Sweetbox ghép cặp
+        for (let col = 1; col <= maxCols; col++) {
+          const pairStart = col % 2 === 1 ? col : col - 1;
+          const pairEnd = Math.min(maxCols, pairStart + 1);
+          seatsToCreate.push({
+            roomId: room.id,
+            seatRow: coupleRowChar,
+            seatNumber: col,
+            seatType: SeatType.COUPLE,
+            isAisleAfter: false,
+            coupleGroupId: pairStart < pairEnd ? `${coupleRowChar}-${pairStart}-${pairEnd}` : null,
+          });
+        }
+
         await prisma.seat.createMany({ data: seatsToCreate });
+      } else {
+        // Chuẩn hóa idempotent cho các phòng đã tồn tại (KHÔNG xóa seat_id cũ)
+        const existingSeats = await prisma.seat.findMany({
+          where: { roomId: room.id },
+          orderBy: [{ seatRow: 'asc' }, { seatNumber: 'asc' }],
+        });
+
+        const currentMaxCols =
+          existingSeats.length > 0
+            ? Math.max(...existingSeats.map((s) => s.seatNumber))
+            : 6;
+        const targetCols = currentMaxCols === 5 ? 6 : currentMaxCols;
+
+        const rowTypes = new Map<string, SeatType>();
+        const rowColsMap = new Map<string, Set<number>>();
+        for (const s of existingSeats) {
+          rowTypes.set(s.seatRow, s.seatType);
+          const colSet = rowColsMap.get(s.seatRow) || new Set<number>();
+          colSet.add(s.seatNumber);
+          rowColsMap.set(s.seatRow, colSet);
+        }
+        if (targetCols === 6) {
+          const addCol6Data: any[] = [];
+          for (const [rowChar, colSet] of rowColsMap.entries()) {
+            if (colSet.size === 5 && !colSet.has(6)) {
+              addCol6Data.push({
+                roomId: room.id,
+                seatRow: rowChar,
+                seatNumber: 6,
+                seatType: rowTypes.get(rowChar) || SeatType.STANDARD,
+                isAisleAfter: false,
+              });
+            }
+          }
+          if (addCol6Data.length > 0) {
+            await prisma.seat.createMany({ data: addCol6Data, skipDuplicates: true });
+          }
+        }
+
+        const hasCoupleRow = existingSeats.some((s) => s.seatType === SeatType.COUPLE);
+        if (!hasCoupleRow) {
+          const maxRowAscii = Math.max(
+            ...existingSeats.map((s) => s.seatRow.toUpperCase().charCodeAt(0)),
+            'D'.charCodeAt(0),
+          );
+          const coupleRowChar = String.fromCharCode(maxRowAscii + 1);
+          const coupleSeats: any[] = [];
+          for (let col = 1; col <= targetCols; col++) {
+            const pairStart = col % 2 === 1 ? col : col - 1;
+            const pairEnd = Math.min(targetCols, pairStart + 1);
+            coupleSeats.push({
+              roomId: room.id,
+              seatRow: coupleRowChar,
+              seatNumber: col,
+              seatType: SeatType.COUPLE,
+              isAisleAfter: false,
+              coupleGroupId:
+                pairStart < pairEnd ? `${coupleRowChar}-${pairStart}-${pairEnd}` : null,
+            });
+          }
+          await prisma.seat.createMany({ data: coupleSeats, skipDuplicates: true });
+        }
+
+        // Đặt tất cả ghế xếp liền kề cạnh nhau, không lối đi cắt giữa
+        await prisma.seat.updateMany({
+          where: { roomId: room.id, isAisleAfter: true },
+          data: { isAisleAfter: false },
+        });
+
+        const refreshedSeats = await prisma.seat.findMany({
+          where: { roomId: room.id },
+          select: { seatRow: true, status: true },
+        });
+        const distinctRows = new Set(refreshedSeats.map((s) => s.seatRow)).size;
+        const activeCount = refreshedSeats.filter((s) => s.status !== 'DISABLED').length;
+
+        room = await prisma.room.update({
+          where: { id: room.id },
+          data: {
+            rowsCount: distinctRows,
+            colsCount: targetCols,
+            totalSeats: activeCount,
+          },
+        });
       }
       createdRooms.push(room);
     }
@@ -673,112 +804,227 @@ async function main() {
     }
   }
 
+  // Bổ sung suất chiếu cho các phòng còn lại (Đà Nẵng Gold Class, Cần Thơ, Huế) nếu chưa có suất tương lai
+  const extraSlotConfigs = [
+    { h: 14, mn: 0, price: 90000 },
+    { h: 19, mn: 0, price: 110000 },
+  ];
+  for (let rIdx = 12; rIdx < createdRooms.length; rIdx++) {
+    const room = createdRooms[rIdx];
+    const futureCount = await prisma.showtime.count({
+      where: { roomId: room.id, startTime: { gte: today } },
+    });
+    if (futureCount > 0) continue;
+
+    for (let dayOffset = 0; dayOffset < 5; dayOffset++) {
+      const d = new Date(today.getTime() + dayOffset * 24 * 60 * 60 * 1000);
+      for (let sIdx = 0; sIdx < extraSlotConfigs.length; sIdx++) {
+        const slot = extraSlotConfigs[sIdx];
+        const movie = nowShowingMovies[(rIdx + dayOffset + sIdx) % nowShowingMovies.length];
+        const startTime = new Date(d);
+        startTime.setHours(slot.h, slot.mn, 0, 0);
+
+        const existing = await prisma.showtime.findFirst({
+          where: { roomId: room.id, startTime },
+          select: { id: true },
+        });
+        if (existing) continue;
+
+        const endTime = new Date(startTime.getTime() + (movie.duration + 20) * 60 * 1000);
+        await prisma.showtime.create({
+          data: {
+            movieId: movie.id,
+            roomId: room.id,
+            startTime,
+            endTime,
+            price: slot.price,
+          },
+        });
+        showtimeCount++;
+      }
+    }
+  }
+
   console.log(`✅ Đã tạo ${showtimeCount} suất chiếu.`);
 
-  // 7. Bảng giá động & Lịch ngày lễ (Phase 2)
+  // 7. Bảng giá động (Theo Ghế × Phòng chiếu × Cụm rạp × Ngày) & Lịch ngày lễ
   console.log('👉 Gieo mầm Bảng giá động (PricingRule) & Ngày lễ (HolidayCalendar)...');
-  const existingRules = await prisma.pricingRule.count();
-  if (existingRules === 0) {
-    await prisma.pricingRule.createMany({
-      data: [
-        {
-          name: 'Phụ thu ghế VIP',
-          seatType: SeatType.VIP,
-          dayType: DayType.ALL,
-          timeSlot: TimeSlot.ALL,
-          ticketCategory: TicketCategory.ADULT,
-          adjustmentType: PriceAdjustmentType.SURCHARGE,
-          amount: 15000,
-          priority: 10,
-        },
-        {
-          name: 'Phụ thu ghế đôi Couple',
-          seatType: SeatType.COUPLE,
-          dayType: DayType.ALL,
-          timeSlot: TimeSlot.ALL,
-          ticketCategory: TicketCategory.ADULT,
-          adjustmentType: PriceAdjustmentType.SURCHARGE,
-          amount: 30000,
-          priority: 10,
-        },
-        {
-          name: 'Phụ thu phòng chiếu IMAX',
-          screenType: 'IMAX',
-          dayType: DayType.ALL,
-          timeSlot: TimeSlot.ALL,
-          ticketCategory: TicketCategory.ADULT,
-          adjustmentType: PriceAdjustmentType.SURCHARGE,
-          amount: 40000,
-          priority: 20,
-        },
-        {
-          name: 'Phụ thu phòng chiếu 3D / Gold Class',
-          screenType: '3D',
-          dayType: DayType.ALL,
-          timeSlot: TimeSlot.ALL,
-          ticketCategory: TicketCategory.ADULT,
-          adjustmentType: PriceAdjustmentType.SURCHARGE,
-          amount: 20000,
-          priority: 20,
-        },
-        {
-          name: 'Phụ thu Cuối tuần (T6 tối - CN)',
-          dayType: DayType.WEEKEND,
-          timeSlot: TimeSlot.ALL,
-          ticketCategory: TicketCategory.ADULT,
-          adjustmentType: PriceAdjustmentType.SURCHARGE,
-          amount: 15000,
-          priority: 15,
-        },
-        {
-          name: 'Phụ thu Ngày lễ',
-          dayType: DayType.HOLIDAY,
-          timeSlot: TimeSlot.ALL,
-          ticketCategory: TicketCategory.ADULT,
-          adjustmentType: PriceAdjustmentType.SURCHARGE,
-          amount: 25000,
-          priority: 25,
-        },
-        {
-          name: 'Thứ Tư vui vẻ (Đồng giá 2D)',
-          screenType: '2D',
-          dayType: DayType.WEDNESDAY,
-          timeSlot: TimeSlot.ALL,
-          ticketCategory: TicketCategory.ADULT,
-          adjustmentType: PriceAdjustmentType.FIXED_PRICE,
-          amount: 50000,
-          priority: 50,
-        },
-        {
-          name: 'Đồng giá U22 ngày thường (2D)',
-          screenType: '2D',
-          dayType: DayType.WEEKDAY,
-          timeSlot: TimeSlot.ALL,
-          ticketCategory: TicketCategory.U22,
-          adjustmentType: PriceAdjustmentType.FIXED_PRICE,
-          amount: 55000,
-          priority: 60,
-        },
-        {
-          name: 'Ưu đãi Trẻ em',
-          dayType: DayType.ALL,
-          timeSlot: TimeSlot.ALL,
-          ticketCategory: TicketCategory.CHILD,
-          adjustmentType: PriceAdjustmentType.SURCHARGE,
-          amount: -20000,
-          priority: 30,
-        },
-        {
-          name: 'Ưu đãi Người cao tuổi',
-          dayType: DayType.ALL,
-          timeSlot: TimeSlot.ALL,
-          ticketCategory: TicketCategory.SENIOR,
-          adjustmentType: PriceAdjustmentType.SURCHARGE,
-          amount: -20000,
-          priority: 30,
-        },
-      ],
+  await prisma.pricingRule.updateMany({
+    where: { name: 'Phụ thu phòng chiếu 3D / Gold Class' },
+    data: { name: 'Phụ thu phòng chiếu 3D' },
+  });
+
+  const theatersForPricing = await prisma.theater.findMany({
+    select: { id: true, slug: true },
+  });
+  const theaterBySlug = new Map(theatersForPricing.map((t) => [t.slug, t.id]));
+
+  const desiredRules: Array<{
+    name: string;
+    theaterId?: number | null;
+    screenType?: string | null;
+    seatType?: SeatType | null;
+    dayType: DayType;
+    timeSlot: TimeSlot;
+    adjustmentType: PriceAdjustmentType;
+    amount: number;
+    priority: number;
+  }> = [
+    {
+      name: 'Phụ thu ghế VIP',
+      seatType: SeatType.VIP,
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: 15000,
+      priority: 10,
+    },
+    {
+      name: 'Phụ thu ghế đôi Couple',
+      seatType: SeatType.COUPLE,
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: 30000,
+      priority: 10,
+    },
+    {
+      name: 'Phụ thu phòng chiếu IMAX',
+      screenType: 'IMAX',
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: 40000,
+      priority: 20,
+    },
+    {
+      name: 'Phụ thu phòng chiếu 3D',
+      screenType: '3D',
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: 20000,
+      priority: 20,
+    },
+    {
+      name: 'Phụ thu phòng chiếu 4DX',
+      screenType: '4DX',
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: 50000,
+      priority: 20,
+    },
+    {
+      name: 'Phụ thu phòng chiếu Gold Class',
+      screenType: 'GOLD CLASS',
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: 35000,
+      priority: 20,
+    },
+    {
+      name: 'Phụ thu phòng chiếu VIP Lounge',
+      screenType: 'VIP LOUNGE',
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: 30000,
+      priority: 20,
+    },
+    {
+      name: 'Phụ thu Cuối tuần (T6 tối - CN)',
+      dayType: DayType.WEEKEND,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: 15000,
+      priority: 15,
+    },
+    {
+      name: 'Phụ thu Ngày lễ',
+      dayType: DayType.HOLIDAY,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: 25000,
+      priority: 25,
+    },
+    {
+      name: 'Thứ Tư vui vẻ (Đồng giá 2D)',
+      screenType: '2D',
+      dayType: DayType.WEDNESDAY,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.FIXED_PRICE,
+      amount: 50000,
+      priority: 50,
+    },
+  ];
+
+  const hcmTheaterId = theaterBySlug.get('cinecore-nguyen-hue');
+  if (hcmTheaterId) {
+    desiredRules.push({
+      name: 'Phụ thu cụm rạp trung tâm TP.HCM',
+      theaterId: hcmTheaterId,
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: 15000,
+      priority: 12,
     });
+  }
+  const hnTheaterId = theaterBySlug.get('cinecore-ha-dong');
+  if (hnTheaterId) {
+    desiredRules.push({
+      name: 'Phụ thu cụm rạp khu vực Hà Nội',
+      theaterId: hnTheaterId,
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: 10000,
+      priority: 12,
+    });
+  }
+  const ctTheaterId = theaterBySlug.get('cinecore-can-tho');
+  if (ctTheaterId) {
+    desiredRules.push({
+      name: 'Ưu đãi giá khu vực Cần Thơ',
+      theaterId: ctTheaterId,
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: -5000,
+      priority: 12,
+    });
+  }
+  const hueTheaterId = theaterBySlug.get('cinecore-hue');
+  if (hueTheaterId) {
+    desiredRules.push({
+      name: 'Ưu đãi giá khu vực Huế',
+      theaterId: hueTheaterId,
+      dayType: DayType.ALL,
+      timeSlot: TimeSlot.ALL,
+      adjustmentType: PriceAdjustmentType.SURCHARGE,
+      amount: -5000,
+      priority: 12,
+    });
+  }
+
+  await prisma.pricingRule.deleteMany({
+    where: {
+      name: {
+        in: ['Đồng giá U22 ngày thường (2D)', 'Ưu đãi Trẻ em', 'Ưu đãi Người cao tuổi'],
+      },
+    },
+  });
+
+  for (const rule of desiredRules) {
+    const existingRule = await prisma.pricingRule.findFirst({
+      where: { name: rule.name },
+      select: { id: true },
+    });
+    if (!existingRule) {
+      await prisma.pricingRule.create({ data: rule });
+    }
   }
 
   const currentYear = new Date().getFullYear();

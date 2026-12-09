@@ -168,6 +168,16 @@ export const MoviesPage: React.FC = () => {
     return list;
   }, [movies, searchInput, statusFilter, genreFilter, sortBy]);
 
+  const nowShowingMovies = useMemo(
+    () => displayedMovies.filter((m) => m.status === 'NOW_SHOWING'),
+    [displayedMovies],
+  );
+
+  const comingSoonMovies = useMemo(
+    () => displayedMovies.filter((m) => m.status === 'COMING_SOON'),
+    [displayedMovies],
+  );
+
   const hasActiveFilters =
     Boolean(searchInput.trim()) ||
     statusFilter !== 'ALL' ||
@@ -296,7 +306,7 @@ export const MoviesPage: React.FC = () => {
             <MovieCardSkeleton key={i} />
           ))}
         </div>
-      ) : displayedMovies.length === 0 ? (
+      ) : nowShowingMovies.length === 0 && comingSoonMovies.length === 0 ? (
         <div className="rounded-2xl border border-gray-700 bg-[#141923] p-12 text-center space-y-4">
           <p className="font-bold text-base text-white">
             Không tìm thấy bộ phim phù hợp
@@ -310,15 +320,66 @@ export const MoviesPage: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-6">
-          {displayedMovies.map((m, idx) => (
-            <MovieCard
-              key={m.id}
-              movie={m}
-              revealIndex={idx}
-              badgeType={m.status === 'NOW_SHOWING' && idx < 2 ? 'HOT' : null}
-            />
-          ))}
+        <div className="space-y-10">
+          {nowShowingMovies.length > 0 && (
+            <section aria-label="Phim đang chiếu" className="space-y-5">
+              <div className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 sm:h-4 sm:w-4 rounded-full bg-[#FF385C] shadow-[0_0_14px_#FF385C]"
+                />
+                <h2 className="text-lg sm:text-2xl font-black uppercase tracking-tight text-white">
+                  Phim đang chiếu
+                </h2>
+                <span className="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/10 font-mono text-xs font-bold text-[#8B9BB4]">
+                  {nowShowingMovies.length}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-6">
+                {nowShowingMovies.map((m, idx) => (
+                  <MovieCard
+                    key={m.id}
+                    movie={m}
+                    revealIndex={idx}
+                    badgeType={idx < 2 ? 'HOT' : null}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {nowShowingMovies.length > 0 && comingSoonMovies.length > 0 && (
+            <div aria-hidden="true" className="laser-line" />
+          )}
+
+          {comingSoonMovies.length > 0 && (
+            <section aria-label="Phim sắp chiếu" className="space-y-5">
+              <div className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 sm:h-4 sm:w-4 rounded-full bg-amber-400 shadow-[0_0_14px_rgba(251,191,36,0.85)]"
+                />
+                <h2 className="text-lg sm:text-2xl font-black uppercase tracking-tight text-white">
+                  Phim sắp chiếu
+                </h2>
+                <span className="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/10 font-mono text-xs font-bold text-[#8B9BB4]">
+                  {comingSoonMovies.length}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-6">
+                {comingSoonMovies.map((m, idx) => (
+                  <MovieCard
+                    key={m.id}
+                    movie={m}
+                    revealIndex={idx}
+                    badgeType="SNEAKSHOW"
+                  />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>

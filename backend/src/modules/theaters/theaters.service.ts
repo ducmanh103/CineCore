@@ -72,7 +72,6 @@ export class TheatersService {
     coupleLastRow = false,
   ) {
     const seats: any[] = [];
-    const aisleCol = Math.floor(colsCount / 2);
     for (let r = 0; r < rowsCount; r++) {
       const seatRow = String.fromCharCode(65 + r);
       const isLastRow = r === rowsCount - 1;
@@ -98,7 +97,7 @@ export class TheatersService {
           seatNumber: num,
           seatType,
           status: SeatStatus.ACTIVE,
-          isAisleAfter: colsCount >= 6 && num === aisleCol,
+          isAisleAfter: false,
           coupleGroupId,
         });
       }
@@ -167,7 +166,10 @@ export class TheatersService {
         });
 
         if (theater) return theater;
-      } catch {}
+        throw new NotFoundException('Không tìm thấy cụm rạp.');
+      } catch (err: any) {
+        if (err instanceof NotFoundException) throw err;
+      }
     }
 
     return (

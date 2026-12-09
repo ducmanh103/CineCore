@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PaymentMethod, RoleName, TicketCategory } from '@prisma/client';
+import { PaymentMethod, RoleName } from '@prisma/client';
 import {
   buildCsvWithBom,
   buildExcelXmlWorkbook,
@@ -240,7 +240,6 @@ describe('Phase 4 Multi-Dimensional Analytics, Occupancy, Shift Reconciliation &
       showtimeId: st1.id,
       seatIds: [1, 2],
       paymentMethod: PaymentMethod.VNPAY,
-      ticketCategory: TicketCategory.ADULT,
       concessions: [{ itemId: 1, quantity: 1 }],
       usePoints: 20,
     });

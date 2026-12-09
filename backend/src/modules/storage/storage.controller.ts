@@ -27,7 +27,7 @@ interface UploadedFilePayload {
 @ApiTags('Storage')
 @Controller('storage')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(RoleName.ADMIN, RoleName.STAFF)
+@Roles(RoleName.ADMIN, RoleName.THEATER_MANAGER, RoleName.STAFF)
 @ApiBearerAuth()
 export class StorageController {
   constructor(private readonly storageService: StorageService) {}

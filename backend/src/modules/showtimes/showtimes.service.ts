@@ -31,7 +31,6 @@ import {
   SeatStatus,
   SeatType,
   ShowtimeStatus,
-  TicketCategory,
   TicketStatus,
 } from '@prisma/client';
 import {
@@ -77,6 +76,7 @@ export class ShowtimesService {
     basePrice: number,
     screenType: string,
     startTime: Date | string,
+    theaterId?: number | null,
   ) {
     const priceByType = new Map<string, number>();
     let pricingMeta: { dayType: string; timeSlot: string; isHoliday: boolean } | null = null;
@@ -85,10 +85,10 @@ export class ShowtimesService {
       if (this.pricingService) {
         const calc = await this.pricingService.calculateSeatPrice({
           basePrice,
+          theaterId,
           screenType,
           startTime,
           seatType: st,
-          ticketCategory: TicketCategory.ADULT,
         });
         priceByType.set(st, calc.finalPrice);
         if (!pricingMeta) {
@@ -103,7 +103,15 @@ export class ShowtimesService {
         priceByType.set(st, basePrice + surcharge);
       }
     }
-    return { priceByType, pricingMeta };
+    return {
+      priceByType,
+      pricingMeta,
+      seatTypePrices: {
+        STANDARD: priceByType.get(SeatType.STANDARD) ?? basePrice,
+        VIP: priceByType.get(SeatType.VIP) ?? basePrice + 15000,
+        COUPLE: priceByType.get(SeatType.COUPLE) ?? basePrice + 30000,
+      },
+    };
   }
 
   private getHoldTtlSeconds(): number {
@@ -185,13 +193,16 @@ export class ShowtimesService {
           orderBy: { startTime: 'asc' },
         });
 
+        if (this.pricingService) {
+          return this.pricingService.enrichShowtimesWithEffectivePrice(showtimes);
+        }
         return showtimes;
       } catch (err: any) {
         this.logger.warn(`Lỗi truy vấn DB: ${err.message}`);
       }
     }
 
-    return (FALLBACK_SHOWTIMES as any[]).filter((st) => {
+    const fallbackList = (FALLBACK_SHOWTIMES as any[]).filter((st) => {
       if (!includeCancelled && st.status === ShowtimeStatus.CANCELLED) return false;
       if (movieId && st.movieId !== movieId) return false;
       if (theaterId && st.room?.theater?.id !== theaterId) return false;
@@ -204,6 +215,11 @@ export class ShowtimesService {
       }
       return true;
     });
+
+    if (this.pricingService) {
+      return this.pricingService.enrichShowtimesWithEffectivePrice(fallbackList);
+    }
+    return fallbackList;
   }
 
   async getShowtimeWithSeats(showtimeId: number, currentUserId?: number) {
@@ -224,7 +240,11 @@ export class ShowtimesService {
           },
         });
 
-        if (showtime?.status === ShowtimeStatus.CANCELLED) {
+        if (!showtime) {
+          throw new NotFoundException('Không tìm thấy suất chiếu.');
+        }
+
+        if (showtime.status === ShowtimeStatus.CANCELLED) {
           throw new BadRequestException(
             `Suất chiếu này đã bị hủy${showtime.cancelReason ? `: ${showtime.cancelReason}` : '.'}`,
           );
@@ -253,10 +273,11 @@ export class ShowtimesService {
             });
           });
 
-          const { priceByType, pricingMeta } = await this.buildPriceBySeatType(
+          const { priceByType, pricingMeta, seatTypePrices } = await this.buildPriceBySeatType(
             Number(showtime.price),
             showtime.room.screenType,
             showtime.startTime,
+            showtime.room.theaterId,
           );
 
           const seatsWithStatus = await Promise.all(
@@ -315,12 +336,14 @@ export class ShowtimesService {
           return {
             holdTtlSeconds: this.getHoldTtlSeconds(),
             pricingMeta,
+            seatTypePrices,
             showtime: {
               id: showtime.id,
               status: showtime.status,
               startTime: showtime.startTime,
               endTime: showtime.endTime,
               price: showtime.price,
+              effectivePrice: seatTypePrices.STANDARD,
               movie: showtime.movie,
               theater: showtime.room.theater,
               room: {
@@ -334,7 +357,7 @@ export class ShowtimesService {
           };
         }
       } catch (err: any) {
-        if (err instanceof BadRequestException) throw err;
+        if (err instanceof BadRequestException || err instanceof NotFoundException) throw err;
         this.logger.warn(`Lỗi khi lấy sơ đồ ghế từ DB: ${err.message}. Sử dụng phòng chiếu mẫu.`);
       }
     }
@@ -351,10 +374,11 @@ export class ShowtimesService {
       );
     }
 
-    const { priceByType, pricingMeta } = await this.buildPriceBySeatType(
+    const { priceByType, pricingMeta, seatTypePrices } = await this.buildPriceBySeatType(
       Number(st.price),
       st.room.screenType,
       st.startTime,
+      st.room.theater.id,
     );
 
     const rows = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -398,7 +422,7 @@ export class ShowtimesService {
           seatType,
           computedPrice: priceByType.get(seatType) ?? Number(st.price),
           physicalStatus: 'ACTIVE',
-          isAisleAfter: num === 4,
+          isAisleAfter: false,
           coupleGroupId: null,
           status: seatStatus,
           heldUntil,
@@ -409,12 +433,14 @@ export class ShowtimesService {
     return {
       holdTtlSeconds: this.getHoldTtlSeconds(),
       pricingMeta,
+      seatTypePrices,
       showtime: {
         id: st.id,
         status: st.status || ShowtimeStatus.SCHEDULED,
         startTime: st.startTime,
         endTime: st.endTime,
         price: st.price,
+        effectivePrice: seatTypePrices.STANDARD,
         movie: st.movie,
         theater: st.room.theater,
         room: {

@@ -333,24 +333,33 @@ export const MovieDetailPage: React.FC = () => {
                   </div>
 
                   {/* NCC Rounded-Full Showtime Pill Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
-                    {group.items.map((st) => (
-                      <Link
-                        key={st.id}
-                        to={`/booking/select-seat/${st.id}`}
-                        className="btn-ncc-outline h-11 px-4 rounded-full flex items-center justify-center gap-2"
-                      >
-                        <span className="font-mono font-bold text-sm text-white">
-                          {new Date(st.startTime).toLocaleTimeString('vi-VN', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
-                        <span className="text-[10px] font-semibold text-[#8B9BB4]">
-                          {st.room?.screenType || '2D'}
-                        </span>
-                      </Link>
-                    ))}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                    {group.items.map((st) => {
+                      const displayPrice = Number(st.effectivePrice ?? st.price);
+                      return (
+                        <Link
+                          key={st.id}
+                          to={`/booking/select-seat/${st.id}`}
+                          title={`${group.theaterName} • ${st.room?.name || ''} (${st.room?.screenType || '2D'}) • Từ ${displayPrice.toLocaleString('vi-VN')}đ`}
+                          className="btn-ncc-outline min-h-[52px] py-1.5 px-3.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-center"
+                        >
+                          <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5">
+                            <span className="font-mono font-bold text-sm text-white">
+                              {new Date(st.startTime).toLocaleTimeString('vi-VN', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                            <span className="text-[10px] font-semibold text-amber-300">
+                              {st.room?.screenType || '2D'}
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-mono font-semibold text-[#8B9BB4]">
+                            Từ {displayPrice.toLocaleString('vi-VN')}đ
+                          </span>
+                        </Link>
+                      );
+                    })}
                   </div>
                 </div>
               ))}

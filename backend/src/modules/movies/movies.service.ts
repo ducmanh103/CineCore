@@ -2,7 +2,8 @@ import { Injectable, NotFoundException, Optional, Logger } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { AuditService } from '../audit/audit.service';
-import { MovieStatus } from '@prisma/client';
+import { PricingService } from '../pricing/pricing.service';
+import { MovieStatus, ShowtimeStatus } from '@prisma/client';
 import { CreateMovieDto, UpdateMovieDto } from './dto/movie.dto';
 import {
   FALLBACK_GENRES,
@@ -18,6 +19,7 @@ export class MoviesService {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     @Optional() private readonly auditService?: AuditService,
+    @Optional() private readonly pricingService?: PricingService,
   ) {}
 
   async findAll(params: {
@@ -93,6 +95,7 @@ export class MoviesService {
             take: 6,
           }),
           this.prisma.theater.findMany({
+            where: { isActive: true },
             take: 5,
             include: { rooms: true },
           }),
@@ -135,7 +138,10 @@ export class MoviesService {
           include: {
             genres: { include: { genre: true } },
             showtimes: {
-              where: { startTime: { gte: new Date() } },
+              where: {
+                status: ShowtimeStatus.SCHEDULED,
+                startTime: { gte: new Date() },
+              },
               include: { room: { include: { theater: true } } },
               orderBy: { startTime: 'asc' },
               take: 36,
@@ -143,31 +149,45 @@ export class MoviesService {
           },
         });
 
-        if (movie) return movie;
+        if (movie) {
+          const enrichedShowtimes = this.pricingService
+            ? await this.pricingService.enrichShowtimesWithEffectivePrice(movie.showtimes || [])
+            : movie.showtimes;
+          return {
+            ...movie,
+            showtimes: enrichedShowtimes,
+          };
+        }
+        throw new NotFoundException('Không tìm thấy phim.');
       } catch (err: any) {
+        if (err instanceof NotFoundException) throw err;
         this.logger.warn(`Lỗi khi tìm phim ID ${id} từ DB: ${err.message}`);
       }
     }
 
     const fallback = FALLBACK_MOVIES.find((m) => m.id === id) || FALLBACK_MOVIES[0];
+    const fallbackShowtimes = [
+      {
+        id: 1,
+        movieId: fallback.id,
+        roomId: 1,
+        startTime: new Date(Date.now() + 2 * 3600 * 1000).toISOString(),
+        endTime: new Date(Date.now() + 4 * 3600 * 1000).toISOString(),
+        price: 105000,
+        room: {
+          id: 1,
+          name: 'Cinema 01',
+          screenType: 'IMAX Laser 4K',
+          theater: FALLBACK_THEATERS[0],
+        },
+      },
+    ];
+    const enrichedFallbackShowtimes = this.pricingService
+      ? await this.pricingService.enrichShowtimesWithEffectivePrice(fallbackShowtimes)
+      : fallbackShowtimes;
     return {
       ...fallback,
-      showtimes: [
-        {
-          id: 1,
-          movieId: fallback.id,
-          roomId: 1,
-          startTime: new Date(Date.now() + 2 * 3600 * 1000).toISOString(),
-          endTime: new Date(Date.now() + 4 * 3600 * 1000).toISOString(),
-          price: 105000,
-          room: {
-            id: 1,
-            name: 'Cinema 01',
-            screenType: 'IMAX Laser 4K',
-            theater: FALLBACK_THEATERS[0],
-          },
-        },
-      ],
+      showtimes: enrichedFallbackShowtimes,
     };
   }
 
