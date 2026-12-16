@@ -8,6 +8,7 @@ export const api = axios.create({
   },
 });
 
+
 api.interceptors.response.use(
   (response) => {
     // Return binary blobs directly (e.g. CSV/Excel export downloads)
